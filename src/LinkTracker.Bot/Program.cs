@@ -9,7 +9,7 @@ using Telegram.Bot;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<BotConfiguration>(builder.Configuration.GetSection("BotConfiguration"));
-builder.Services.AddHttpClient("telegram_bot_client")
+builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
     .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
     {
         var botConfig = sp.GetRequiredService<IOptions<BotConfiguration>>().Value;

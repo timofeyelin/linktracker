@@ -1,12 +1,13 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using Telegram.Bot;
+using Telegram.Bot.Polling;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Services;
 
-public class UpdateHandler
+public class UpdateHandler:IUpdateHandler
 {
     private readonly Dictionary<string, IBotCommand> _commands;
 
@@ -39,5 +40,10 @@ public class UpdateHandler
             }
         }
         
+    }
+
+    public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, HandleErrorSource source, CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
     }
 }

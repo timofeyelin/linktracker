@@ -47,3 +47,26 @@ AI Agent Service
 Приоритизация обновлений
 Группировка связанных обновлений
 Работает как промежуточное звено между Scrapper и Bot
+
+## Домашнее задание №1: Telegram API
+
+В рамках первого задания реализован базовый каркас Bot Service. Настроена маршрутизация команд, Dependency Injection, паттерн Repository (In-Memory) и структурное логирование.
+
+Инструкция по запуску для проверки
+
+1. Подготовка токена
+Получите токен для бота у @BotFather в Telegram.
+
+2. Настройка User Secrets
+В соответствии с требованиями безопасности, токен не хранится в коде или appsettings.json. Для локального запуска используются User Secrets.
+
+Откройте терминал в папке проекта LinkTracker.Bot и выполните команды:
+
+dotnet user-secrets init
+dotnet user-secrets set "BotConfiguration:BotToken" "ВАШ_ТОКЕН_СЮДА"
+
+3. Запуск бота
+Запустите проект из вашей IDE (Rider / Visual Studio) или выполните команду в корне решения:
+dotnet run --project src/LinkTracker.Bot/LinkTracker.Bot.csproj
+Для запуска тестов используйте Test Runner вашей IDE или команду:
+dotnet test

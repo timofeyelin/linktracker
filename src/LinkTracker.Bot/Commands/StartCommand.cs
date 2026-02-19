@@ -8,10 +8,11 @@ namespace LinkTracker.Bot.Commands;
 public class StartCommand:IBotCommand
 {
     private readonly IUserRepository _userRepository;
-    
-    public StartCommand(IUserRepository userRepository)
+    private readonly ILogger<StartCommand> _logger;
+    public StartCommand(IUserRepository userRepository,  ILogger<StartCommand> logger)
     {
         _userRepository = userRepository;
+        _logger = logger;
     }
     public string Command => "/start";
     public string Description => "Запуск бота";
@@ -28,7 +29,8 @@ public class StartCommand:IBotCommand
             existingUser.LastName = message.From?.LastName;
             existingUser.Username = message.From?.Username;
             await _userRepository.AddAsync(existingUser, cancellationToken);
-            
+            _logger.LogInformation("Пользователь {TelegramId} ({Username}) обновил профиль", 
+                chatId, existingUser.Username ?? "без юзернейма");
             await botClient.SendMessage(
                 chatId: chatId,
                 text: $"С возвращением, {existingUser.FirstName}! \nНапиши /help, чтобы вспомнить команды.",
@@ -43,6 +45,8 @@ public class StartCommand:IBotCommand
             Username = message.From?.Username
         };
         await _userRepository.AddAsync(appUser, cancellationToken);
+        _logger.LogInformation("Зарегистрирован новый пользователь: {TelegramId} ({FirstName})", 
+            chatId, appUser.FirstName);
         await botClient.SendMessage(
             chatId: chatId,
             text: $"Привет, {appUser.FirstName}! \nРегистрация прошла успешно.\nНапиши /help, чтобы узнать, что я умею.",

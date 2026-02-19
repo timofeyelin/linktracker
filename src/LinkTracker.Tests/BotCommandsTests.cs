@@ -28,13 +28,13 @@ public class BotCommandsTests
             From = new User { Id = 12345, FirstName = "Tim" },
             Text = "/start"
         };
-        
+
         await startCommand.ExecuteAsync(botClientSub, message, CancellationToken.None);
-        
+
         await userRepoSub.Received(1).AddAsync(
-            Arg.Is<AppUser>(u => u.TelegramId == 12345 && u.FirstName == "Tim"), 
+            Arg.Is<AppUser>(u => u.TelegramId == 12345 && u.FirstName == "Tim"),
             Arg.Any<CancellationToken>());
-            
+
 
         await botClientSub.Received(1).SendRequest<Message>(
             Arg.Is<SendMessageRequest>(req => req.Text.Contains("Привет")),
@@ -52,7 +52,7 @@ public class BotCommandsTests
             Chat = new Chat { Id = 12345 },
             Text = "/help"
         };
-        
+
         await helpCommand.ExecuteAsync(botClientSub, message, CancellationToken.None);
 
         // Проверяем, что бот ответил списком команд
@@ -61,14 +61,14 @@ public class BotCommandsTests
             Arg.Any<CancellationToken>()
         );
     }
-    
+
     [Fact]
     public async Task UpdateHandler_UnknownCommand_ShouldSendErrorMessage()
     {
         var botClientSub = Substitute.For<ITelegramBotClient>();
         var loggerSub = Substitute.For<ILogger<UpdateHandler>>();
 
-        var emptyCommandsList = new List<IBotCommand>(); 
+        var emptyCommandsList = new List<IBotCommand>();
         var handler = new UpdateHandler(emptyCommandsList, loggerSub);
 
         var update = new Update
@@ -81,9 +81,9 @@ public class BotCommandsTests
         };
 
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
-        
+
         loggerSub.ReceivedWithAnyArgs().Log(LogLevel.Warning, default, default, default, default);
-        
+
         await botClientSub.Received(1).SendRequest<Message>(
             Arg.Is<SendMessageRequest>(req => req.Text.Contains("Неизвестная команда")),
             Arg.Any<CancellationToken>()

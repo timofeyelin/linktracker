@@ -4,7 +4,7 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class HelpCommand:IBotCommand
+public class HelpCommand : IBotCommand
 {
     public string Command => "/help";
     public string Description => "Показать список доступных команд";

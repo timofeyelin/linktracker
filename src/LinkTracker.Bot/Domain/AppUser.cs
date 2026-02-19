@@ -7,5 +7,5 @@ public class AppUser
     public string? LastName { get; set; }
     public string? Username { get; set; }
     public DateTime RegisteredAt { get; set; } = DateTime.UtcNow;
-    
+
 }

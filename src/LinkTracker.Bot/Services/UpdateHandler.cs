@@ -7,13 +7,13 @@ using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Services;
 
-public class UpdateHandler:IUpdateHandler
+public class UpdateHandler : IUpdateHandler
 {
     private readonly Dictionary<string, IBotCommand> _commands;
     private readonly ILogger<UpdateHandler> _logger;
     public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger)
     {
-        _commands = commands.ToDictionary(c=>c.Command, c=>c);
+        _commands = commands.ToDictionary(c => c.Command, c => c);
         _logger = logger;
     }
     public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
@@ -41,7 +41,7 @@ public class UpdateHandler:IUpdateHandler
                 );
             }
         }
-        
+
     }
 
     public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, HandleErrorSource source, CancellationToken cancellationToken)

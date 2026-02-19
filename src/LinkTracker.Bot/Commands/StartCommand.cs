@@ -5,11 +5,11 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class StartCommand:IBotCommand
+public class StartCommand : IBotCommand
 {
     private readonly IUserRepository _userRepository;
     private readonly ILogger<StartCommand> _logger;
-    public StartCommand(IUserRepository userRepository,  ILogger<StartCommand> logger)
+    public StartCommand(IUserRepository userRepository, ILogger<StartCommand> logger)
     {
         _userRepository = userRepository;
         _logger = logger;
@@ -19,9 +19,9 @@ public class StartCommand:IBotCommand
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
         var chatId = message.Chat.Id;
-        
-        var existingUser = await _userRepository.GetByTelegramIdAsync(chatId,cancellationToken);
-        
+
+        var existingUser = await _userRepository.GetByTelegramIdAsync(chatId, cancellationToken);
+
         if (existingUser != null)
         {
             // Обновляем данные пользователя, так как они могли измениться
@@ -29,7 +29,7 @@ public class StartCommand:IBotCommand
             existingUser.LastName = message.From?.LastName;
             existingUser.Username = message.From?.Username;
             await _userRepository.AddAsync(existingUser, cancellationToken);
-            _logger.LogInformation("Пользователь {TelegramId} ({Username}) обновил профиль", 
+            _logger.LogInformation("Пользователь {TelegramId} ({Username}) обновил профиль",
                 chatId, existingUser.Username ?? "без юзернейма");
             await botClient.SendMessage(
                 chatId: chatId,
@@ -45,7 +45,7 @@ public class StartCommand:IBotCommand
             Username = message.From?.Username
         };
         await _userRepository.AddAsync(appUser, cancellationToken);
-        _logger.LogInformation("Зарегистрирован новый пользователь: {TelegramId} ({FirstName})", 
+        _logger.LogInformation("Зарегистрирован новый пользователь: {TelegramId} ({FirstName})",
             chatId, appUser.FirstName);
         await botClient.SendMessage(
             chatId: chatId,

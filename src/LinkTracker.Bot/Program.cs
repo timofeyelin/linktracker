@@ -13,7 +13,7 @@ builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
     .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
     {
         var botConfig = sp.GetRequiredService<IOptions<BotConfiguration>>().Value;
-        
+
         return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
     });
 builder.Services.AddSingleton<IUserRepository, InMemoryUserRepository>();

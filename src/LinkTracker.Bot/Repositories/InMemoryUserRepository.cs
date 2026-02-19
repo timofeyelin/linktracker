@@ -4,7 +4,7 @@ using LinkTracker.Bot.Domain;
 
 namespace LinkTracker.Bot.Repositories;
 
-public class InMemoryUserRepository:IUserRepository
+public class InMemoryUserRepository : IUserRepository
 {
     // Ключ - TelegramID, значение - пользователь
     private readonly ConcurrentDictionary<long, AppUser> _users = new();
@@ -16,7 +16,7 @@ public class InMemoryUserRepository:IUserRepository
 
     public Task<AppUser?> GetByTelegramIdAsync(long telegramId, CancellationToken cancellationToken)
     {
-         _users.TryGetValue(telegramId,out var user);
-         return Task.FromResult(user);
+        _users.TryGetValue(telegramId, out var user);
+        return Task.FromResult(user);
     }
 }

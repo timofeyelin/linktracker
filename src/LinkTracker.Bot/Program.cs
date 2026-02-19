@@ -1,4 +1,5 @@
 using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Commands;
 using LinkTracker.Bot.Configuration;
 using LinkTracker.Bot.Repositories;
 using LinkTracker.Bot.Services;
@@ -16,6 +17,8 @@ builder.Services.AddHttpClient("telegram_bot_client")
         return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
     });
 builder.Services.AddSingleton<IUserRepository, InMemoryUserRepository>();
+builder.Services.AddTransient<IBotCommand, StartCommand>();
+builder.Services.AddTransient<IBotCommand, HelpCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddHostedService<BotPollingService>();
 var app = builder.Build();

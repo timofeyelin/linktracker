@@ -1,0 +1,51 @@
+﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Domain;
+using Telegram.Bot;
+using Telegram.Bot.Types;
+
+namespace LinkTracker.Bot.Commands;
+
+public class StartCommand:IBotCommand
+{
+    private readonly IUserRepository _userRepository;
+    
+    public StartCommand(IUserRepository userRepository)
+    {
+        _userRepository = userRepository;
+    }
+    public string Command => "/start";
+    public string Description => "Запуск бота";
+    public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
+    {
+        var chatId = message.Chat.Id;
+        
+        var existingUser = await _userRepository.GetByTelegramIdAsync(chatId,cancellationToken);
+        
+        if (existingUser != null)
+        {
+            // Обновляем данные пользователя, так как они могли измениться
+            existingUser.FirstName = message.From?.FirstName;
+            existingUser.LastName = message.From?.LastName;
+            existingUser.Username = message.From?.Username;
+            await _userRepository.AddAsync(existingUser, cancellationToken);
+            
+            await botClient.SendMessage(
+                chatId: chatId,
+                text: $"С возвращением, {existingUser.FirstName}! \nНапиши /help, чтобы вспомнить команды.",
+                cancellationToken: cancellationToken);
+            return;
+        }
+        var appUser = new AppUser
+        {
+            TelegramId = chatId,
+            FirstName = message.From?.FirstName,
+            LastName = message.From?.LastName,
+            Username = message.From?.Username
+        };
+        await _userRepository.AddAsync(appUser, cancellationToken);
+        await botClient.SendMessage(
+            chatId: chatId,
+            text: $"Привет, {appUser.FirstName}! \nРегистрация прошла успешно.\nНапиши /help, чтобы узнать, что я умею.",
+            cancellationToken: cancellationToken);
+    }
+}

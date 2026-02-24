@@ -17,8 +17,10 @@ builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
         return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
     });
 builder.Services.AddSingleton<IUserRepository, InMemoryUserRepository>();
+builder.Services.AddSingleton<ILinkRepository, InMemoryLinkRepository>();
 builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
+builder.Services.AddTransient<IBotCommand, ListCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddHostedService<BotPollingService>();
 var app = builder.Build();

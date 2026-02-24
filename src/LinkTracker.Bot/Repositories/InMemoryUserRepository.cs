@@ -8,6 +8,7 @@ public class InMemoryUserRepository : IUserRepository
 {
     // Ключ - TelegramID, значение - пользователь
     private readonly ConcurrentDictionary<long, AppUser> _users = new();
+
     public Task AddAsync(AppUser user, CancellationToken cancellationToken)
     {
         _users.AddOrUpdate(user.TelegramId, user, (key, oldValue) => user);

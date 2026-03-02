@@ -13,8 +13,12 @@ public class HelpCommand : IBotCommand
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
         const string text = "Доступные команды:\n" +
-                            "/start - Запустить бота (регистрация)\n" +
-                            "/help - Показать доступные команды\n";
+                            "/start - Запустить бота\n" +
+                            "/help - Показать список команд\n" +
+                            "/track - Начать отслеживание\n" +
+                            "/untrack - Удалить ссылку\n" +
+                            "/list - Мои ссылки\n" +
+                            "/cancel - Отмена";
         await botClient.SendMessage(
             chatId: message.Chat.Id,
             text: text,

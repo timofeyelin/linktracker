@@ -40,4 +40,29 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult(removedCount > 0);
 
     }
+
+    public Task<bool> AddAsync(long telegramId, string url, List<string> tags, CancellationToken cancellationToken)
+    {
+        var userLinks = _links.GetOrAdd(telegramId, _ => new List<TrackedLink>());
+        if (userLinks.Any(l => l.Url == url))
+        {
+            return Task.FromResult(false);
+        }
+        userLinks.Add(new TrackedLink
+        {
+            TelegramId = telegramId,
+            Url = url,
+            Tags = tags ?? new List<string>()
+        });
+
+        return Task.FromResult(true);
+    }
+    public Task<bool> ExistsAsync(long telegramId, string url, CancellationToken cancellationToken)
+    {
+        if (_links.TryGetValue(telegramId, out var userLinks))
+        {
+            return Task.FromResult(userLinks.Any(l => l.Url == url));
+        }
+        return Task.FromResult(false);
+    }
 }

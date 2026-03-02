@@ -9,12 +9,23 @@ namespace LinkTracker.Bot.Services;
 public class UpdateHandler : IUpdateHandler
 {
     private readonly Dictionary<string, IBotCommand> _commands;
+    private readonly Dictionary<UserState, IBotCommand> _stateCommands;
     private readonly ILogger<UpdateHandler> _logger;
     private readonly IUserStateManager _stateManager;
 
     public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger, IUserStateManager stateManager)
     {
-        _commands = commands.ToDictionary(c => c.Command, c => c);
+        var botCommands = commands.ToList();
+        _commands = botCommands.ToDictionary(c => c.Command, c => c);
+        _stateCommands = new Dictionary<UserState, IBotCommand>();
+        foreach (var command in botCommands)
+        {
+            foreach (var state in command.HandledStates)
+            {
+                _stateCommands[state] = command;
+            }
+        }
+
         _logger = logger;
         _stateManager = stateManager;
     }
@@ -27,11 +38,13 @@ public class UpdateHandler : IUpdateHandler
         }
 
         var chatId = message.Chat.Id;
+
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
 
-        var state = _stateManager.GetState(chatId);
-
-        if (messageText.StartsWith('/'))
+        var stateTuple = _stateManager.GetState(chatId);
+        var state = stateTuple.State;
+        var isSkipInTags = messageText == "/skip" && state == UserState.WaitingForTrackTags;
+        if (messageText.StartsWith('/')&& !isSkipInTags)
         {
             _stateManager.ClearState(chatId);
 
@@ -52,12 +65,16 @@ public class UpdateHandler : IUpdateHandler
             return;
         }
 
-        if (state == UserState.WaitingForUntrackUrl)
+        if (state != UserState.None && _stateCommands.TryGetValue(state, out var stateCommand))
         {
-            if (_commands.TryGetValue("/untrack", out var untrackCommand))
-            {
-                await untrackCommand.ExecuteAsync(botClient, message, cancellationToken);
-            }
+            await stateCommand.ExecuteAsync(botClient, message, cancellationToken);
+        }
+        else if (state == UserState.None)
+        {
+            await botClient.SendMessage(
+                chatId: chatId,
+                text: "Я вас не понимаю. Выберите команду из меню или введите /help.",
+                cancellationToken: cancellationToken);
         }
     }
 

@@ -9,6 +9,7 @@ public class StartCommand : IBotCommand
 {
     private readonly IUserRepository _userRepository;
     private readonly ILogger<StartCommand> _logger;
+
     public StartCommand(IUserRepository userRepository, ILogger<StartCommand> logger)
     {
         _userRepository = userRepository;
@@ -16,6 +17,7 @@ public class StartCommand : IBotCommand
     }
     public string Command => "/start";
     public string Description => "Запуск бота";
+    public UserState[] HandledStates => Array.Empty<UserState>();
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
         var chatId = message.Chat.Id;

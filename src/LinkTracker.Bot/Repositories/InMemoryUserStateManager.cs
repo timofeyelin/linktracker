@@ -6,12 +6,14 @@ namespace LinkTracker.Bot.Repositories;
 
 public class InMemoryUserStateManager : IUserStateManager
 {
-    private readonly ConcurrentDictionary<long, UserState> _states = new();
+    private readonly ConcurrentDictionary<long, (UserState State, string? Data)> _states = new();
 
-    public void SetState(long chatId, UserState state) => _states[chatId] = state;
+    public void SetState(long chatId, UserState state, string? data = null)
+        => _states[chatId] = (state, data);
 
-    public UserState GetState(long chatId) =>
-        _states.GetValueOrDefault(chatId, UserState.None);
+    public (UserState State, string? Data) GetState(long chatId)
+        => _states.TryGetValue(chatId, out var tuple) ? tuple : (UserState.None, null);
 
-    public void ClearState(long chatId) => _states.TryRemove(chatId, out _);
+    public void ClearState(long chatId)
+        => _states.TryRemove(chatId, out _);
 }

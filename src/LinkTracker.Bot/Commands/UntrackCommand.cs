@@ -21,6 +21,7 @@ public class UntrackCommand : IBotCommand
 
     public string Command => "/untrack";
     public string Description => "Прекратить отслеживание ссылки";
+    public UserState[] HandledStates => new[] { UserState.WaitingForUntrackUrl };
 
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {

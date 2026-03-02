@@ -65,16 +65,13 @@ public class BotCommandsTests
     [Fact]
     public async Task UpdateHandler_UnknownCommand_ShouldSendErrorMessage()
     {
-
         var botClientSub = Substitute.For<ITelegramBotClient>();
         var loggerSub = Substitute.For<ILogger<UpdateHandler>>();
-
-
         var stateManagerSub = Substitute.For<IUserStateManager>();
-        stateManagerSub.GetState(Arg.Any<long>()).Returns(UserState.None);
+
+        stateManagerSub.GetState(Arg.Any<long>()).Returns((UserState.None, null));
 
         var emptyCommandsList = new List<IBotCommand>();
-
 
         var handler = new UpdateHandler(emptyCommandsList, loggerSub, stateManagerSub);
 
@@ -92,5 +89,7 @@ public class BotCommandsTests
         await botClientSub.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req => req.Text.Contains("Неизвестная команда")),
             Arg.Any<CancellationToken>());
+
+        stateManagerSub.Received(1).ClearState(12345);
     }
 }

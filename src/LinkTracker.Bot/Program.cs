@@ -22,6 +22,8 @@ builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
 builder.Services.AddTransient<IBotCommand, ListCommand>();
 builder.Services.AddTransient<IBotCommand, UntrackCommand>();
+builder.Services.AddTransient<IBotCommand, TrackCommand>();
+builder.Services.AddTransient<IBotCommand, CancelCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
 builder.Services.AddHostedService<BotPollingService>();

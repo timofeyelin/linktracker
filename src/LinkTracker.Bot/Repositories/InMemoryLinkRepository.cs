@@ -29,5 +29,15 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult(links);
     }
 
+    public Task<bool> RemoveAsync(long telegramId, string url, CancellationToken cancellationToken)
+    {
+        if (!_links.TryGetValue(telegramId, out var userLinks))
+        {
+            return Task.FromResult(false);
+        }
 
+        var removedCount = userLinks.RemoveAll(l => l.Url == url);
+        return Task.FromResult(removedCount > 0);
+
+    }
 }

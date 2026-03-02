@@ -21,7 +21,7 @@ public class ListCommandTests
         _botClientMock = Substitute.For<ITelegramBotClient>();
         _linkRepositoryMock = Substitute.For<ILinkRepository>();
         _loggerMock = Substitute.For<ILogger<ListCommand>>();
-        
+
         _command = new ListCommand(_linkRepositoryMock, _loggerMock);
     }
 
@@ -30,15 +30,15 @@ public class ListCommandTests
     {
         var chatId = 123L;
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list" };
-        
+
         _linkRepositoryMock.GetByTelegramIdAsync(chatId, Arg.Any<CancellationToken>())
             .Returns(new List<TrackedLink>());
-        
+
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-        
+
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => 
-                req.ChatId.Identifier == chatId && 
+            Arg.Is<SendMessageRequest>(req =>
+                req.ChatId.Identifier == chatId &&
                 req.Text.Contains("У вас пока нет отслеживаемых ссылок")),
             Arg.Any<CancellationToken>());
     }
@@ -49,13 +49,13 @@ public class ListCommandTests
 
         var chatId = 123L;
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list" };
-        
+
         var links = new List<TrackedLink>
         {
             new TrackedLink { Url = "https://github.com/test/repo1" },
             new TrackedLink { Url = "https://stackoverflow.com/questions/123" }
         };
-        
+
         _linkRepositoryMock.GetByTelegramIdAsync(chatId, Arg.Any<CancellationToken>())
             .Returns(links);
 
@@ -64,9 +64,9 @@ public class ListCommandTests
 
 
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => 
+            Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == chatId &&
-                req.Text.Contains("https://github.com/test/repo1") && 
+                req.Text.Contains("https://github.com/test/repo1") &&
                 req.Text.Contains("https://stackoverflow.com/questions/123") &&
                 req.Text.Contains("Все ссылки:")),
             Arg.Any<CancellationToken>());
@@ -79,7 +79,7 @@ public class ListCommandTests
         var chatId = 123L;
 
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list work" };
-        
+
         var links = new List<TrackedLink>
         {
             new TrackedLink { Url = "https://github.com/work/project", Tags = new List<string> { "work", "backend" } },
@@ -91,11 +91,11 @@ public class ListCommandTests
 
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-        
+
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => 
+            Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == chatId &&
-                req.Text.Contains("https://github.com/work/project") && 
+                req.Text.Contains("https://github.com/work/project") &&
                 !req.Text.Contains("https://youtube.com/funvideo") &&
                 req.Text.Contains("Ссылки с тегом 'work':")),
             Arg.Any<CancellationToken>());

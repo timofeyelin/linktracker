@@ -20,9 +20,9 @@ public class ListCommand : IBotCommand
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
         var chatId = message.Chat.Id;
-        
+
         var allLinks = await _linkRepository.GetByTelegramIdAsync(chatId, cancellationToken);
-        
+
         if (allLinks == null || allLinks.Count == 0)
         {
             await botClient.SendMessage(

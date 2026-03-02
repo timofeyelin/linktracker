@@ -1,9 +1,8 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
-using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
-using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Services;
 
@@ -11,21 +10,31 @@ public class UpdateHandler : IUpdateHandler
 {
     private readonly Dictionary<string, IBotCommand> _commands;
     private readonly ILogger<UpdateHandler> _logger;
-    public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger)
+    private readonly IUserStateManager _stateManager;
+
+    public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger, IUserStateManager stateManager)
     {
         _commands = commands.ToDictionary(c => c.Command, c => c);
         _logger = logger;
+        _stateManager = stateManager;
     }
+
     public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
     {
         if (update.Message is not { Text: { } messageText } message)
         {
             return;
         }
+
         var chatId = message.Chat.Id;
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
+
+        var state = _stateManager.GetState(chatId);
+
         if (messageText.StartsWith('/'))
         {
+            _stateManager.ClearState(chatId);
+
             var commandName = messageText.Split(' ')[0];
             if (_commands.TryGetValue(commandName, out var command))
             {
@@ -40,8 +49,16 @@ public class UpdateHandler : IUpdateHandler
                     cancellationToken: cancellationToken
                 );
             }
+            return;
         }
 
+        if (state == UserState.WaitingForUntrackUrl)
+        {
+            if (_commands.TryGetValue("/untrack", out var untrackCommand))
+            {
+                await untrackCommand.ExecuteAsync(botClient, message, cancellationToken);
+            }
+        }
     }
 
     public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, HandleErrorSource source, CancellationToken cancellationToken)

@@ -5,5 +5,6 @@ public enum UserState
     None = 0,
     WaitingForUntrackUrl,
     WaitingForTrackUrl,
-    WaitingForTrackTags
+    WaitingForTrackTags,
+    WaitingForTrackFilters
 }

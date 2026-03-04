@@ -44,7 +44,7 @@ public class UpdateHandler : IUpdateHandler
         var stateTuple = _stateManager.GetState(chatId);
         var state = stateTuple.State;
         var isSkipInTags = messageText == "/skip" && state == UserState.WaitingForTrackTags;
-        if (messageText.StartsWith('/')&& !isSkipInTags)
+        if (messageText.StartsWith('/') && !isSkipInTags)
         {
             _stateManager.ClearState(chatId);
 

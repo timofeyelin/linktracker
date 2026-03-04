@@ -13,8 +13,8 @@ namespace LinkTracker.Tests;
 
 public class BotCommandsTests
 {
-    
-    
+
+
     [Fact]
     public async Task UpdateHandler_UnknownCommand_ShouldSendErrorMessage()
     {

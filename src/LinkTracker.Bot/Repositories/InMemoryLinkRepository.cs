@@ -10,19 +10,6 @@ public class InMemoryLinkRepository : ILinkRepository
     private readonly ConcurrentDictionary<long, List<TrackedLink>> _links = new();
 
 
-    public Task AddAsync(TrackedLink link, CancellationToken cancellationToken)
-    {
-        _links.AddOrUpdate(link.TelegramId,
-            _ => new List<TrackedLink> { link },
-            (_, existingList) =>
-            {
-                existingList.Add(link);
-                return existingList;
-            });
-
-        return Task.CompletedTask;
-    }
-
     public Task<List<TrackedLink>?> GetByTelegramIdAsync(long telegramId, CancellationToken cancellationToken)
     {
         _links.TryGetValue(telegramId, out var links);
@@ -41,7 +28,7 @@ public class InMemoryLinkRepository : ILinkRepository
 
     }
 
-    public Task<bool> AddAsync(long telegramId, string url, List<string> tags, CancellationToken cancellationToken)
+    public Task<bool> AddAsync(long telegramId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
         var userLinks = _links.GetOrAdd(telegramId, _ => new List<TrackedLink>());
         if (userLinks.Any(l => l.Url == url))
@@ -52,7 +39,8 @@ public class InMemoryLinkRepository : ILinkRepository
         {
             TelegramId = telegramId,
             Url = url,
-            Tags = tags ?? new List<string>()
+            Tags = tags ?? new List<string>(),
+            Filters = filters ?? new List<string>()
         });
 
         return Task.FromResult(true);

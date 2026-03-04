@@ -24,7 +24,8 @@ public class TrackCommand : IBotCommand
     public UserState[] HandledStates => new[]
     {
         UserState.WaitingForTrackUrl,
-        UserState.WaitingForTrackTags
+        UserState.WaitingForTrackTags,
+        UserState.WaitingForTrackFilters
     };
 
     private bool IsUrlValid(string url)
@@ -37,7 +38,7 @@ public class TrackCommand : IBotCommand
         {
             return false;
         }
-        
+
         if (string.IsNullOrWhiteSpace(uri.Host) || !uri.Host.Contains('.'))
         {
             return false;
@@ -66,7 +67,7 @@ public class TrackCommand : IBotCommand
                         chatId: chatId,
                         text: "Некорректный формат ссылки. Пожалуйста, пришлите валидный URL (например, https://example.com/...)",
                         cancellationToken: cancellationToken);
-    
+
                     _stateManager.ClearState(chatId);
                     return;
                 }
@@ -80,7 +81,7 @@ public class TrackCommand : IBotCommand
                 await botClient.SendMessage(chatId, "Ссылка принята! Теперь введите теги через запятую (например: работа, баг) или отправьте /skip, чтобы пропустить этот шаг.", cancellationToken: cancellationToken);
                 return;
             }
-            
+
             // Если ввели просто /track
             _logger.LogInformation("Пользователь {ChatId} начал процесс /track (ожидание URL)", chatId);
             _stateManager.SetState(chatId, UserState.WaitingForTrackUrl);
@@ -99,7 +100,7 @@ public class TrackCommand : IBotCommand
                     chatId: chatId,
                     text: "Некорректный формат ссылки. Пожалуйста, пришлите валидный URL (например, https://example.com/...)",
                     cancellationToken: cancellationToken);
-    
+
                 _stateManager.ClearState(chatId);
                 return;
             }
@@ -117,25 +118,78 @@ public class TrackCommand : IBotCommand
 
         if (currentState.State == UserState.WaitingForTrackTags)
         {
-            var url = currentState.Data!; 
+            var url = currentState.Data!;
             var tags = new List<string>();
             if (text == "/skip")
             {
                 _logger.LogInformation("Пользователь {ChatId} пропустил ввод тегов для URL: {Url}", chatId, url);
-            }else{
+            }
+            else
+            {
                 tags = text.Split(',', StringSplitOptions.RemoveEmptyEntries)
                     .Select(t => t.Trim())
                     .ToList();
-                _logger.LogInformation("Пользователь {ChatId} указал теги: {Tags} для URL: {Url}", 
+                _logger.LogInformation("Пользователь {ChatId} указал теги: {Tags} для URL: {Url}",
                     chatId, string.Join(", ", tags), url);
             }
-            
+            var tagsJoined = string.Join(",", tags);
+            var nextData = $"{url}\n{tagsJoined}";
 
-            
-            
-            await _linkRepository.AddAsync(chatId, url, tags, cancellationToken);
-            _logger.LogInformation("Ссылка успешно сохранена для {ChatId}. URL: {Url}", chatId, url);
-            await botClient.SendMessage(chatId, "Ссылка успешно добавлена в список отслеживаемых!", cancellationToken: cancellationToken);
+            _stateManager.SetState(chatId, UserState.WaitingForTrackFilters, nextData);
+            await botClient.SendMessage(chatId, "Теги сохранены! Теперь введите фильтры через запятую или отправьте /skip:", cancellationToken: cancellationToken);
+            return;
+        }
+
+        if (currentState.State == UserState.WaitingForTrackFilters)
+        {
+            _logger.LogInformation("Пользователь {ChatId} прислал данные для фильтров: {Text}", chatId, text);
+
+            if (string.IsNullOrEmpty(currentState.Data))
+            {
+                _logger.LogError("Критическая ошибка: Данные состояния (URL/Tags) потеряны для пользователя {ChatId}", chatId);
+                await botClient.SendMessage(chatId, "Произошла ошибка сессии. Пожалуйста, попробуйте начать заново с команды /track.", cancellationToken: cancellationToken);
+                _stateManager.ClearState(chatId);
+                return;
+            }
+
+            var dataParts = currentState.Data.Split('\n');
+            var url = dataParts[0];
+
+            var tags = dataParts.Length > 1 && !string.IsNullOrEmpty(dataParts[1])
+                ? dataParts[1].Split(',').ToList()
+                : new List<string>();
+
+            var filters = text == "/skip"
+                ? new List<string>()
+                : text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
+
+            if (text == "/skip")
+            {
+                _logger.LogInformation("Пользователь {ChatId} пропустил ввод фильтров для {Url}", chatId, url);
+            }
+            else
+            {
+                _logger.LogInformation("Пользователь {ChatId} указал фильтры: {Filters} для {Url}", chatId, string.Join(", ", filters), url);
+            }
+
+            var success = await _linkRepository.AddAsync(chatId, url, tags, filters, cancellationToken);
+
+            if (success)
+            {
+                _logger.LogInformation("Ссылка {Url} успешно сохранена для {ChatId}. Теги: [{Tags}], Фильтры: [{Filters}]",
+                    url,
+                    chatId,
+                    string.Join(", ", tags),
+                    string.Join(", ", filters));
+
+                await botClient.SendMessage(chatId, "Ссылка успешно добавлена в список отслеживаемых!", cancellationToken: cancellationToken);
+            }
+            else
+            {
+                _logger.LogWarning("Не удалось сохранить ссылку {Url} для {ChatId}", chatId, url);
+                await botClient.SendMessage(chatId, "Не удалось сохранить ссылку.", cancellationToken: cancellationToken);
+            }
+
             _stateManager.ClearState(chatId);
         }
     }

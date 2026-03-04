@@ -11,7 +11,7 @@ public class TrackCommand : IBotCommand
     private readonly ILinkRepository _linkRepository;
     private readonly ILogger<TrackCommand> _logger;
     private readonly IUserStateManager _stateManager;
-
+    private readonly string[] _supportedSchemes = new[] { Uri.UriSchemeHttps, Uri.UriSchemeHttp };
     public TrackCommand(ILinkRepository linkRepository, ILogger<TrackCommand> logger, IUserStateManager stateManager)
     {
         _linkRepository = linkRepository;
@@ -26,6 +26,25 @@ public class TrackCommand : IBotCommand
         UserState.WaitingForTrackUrl,
         UserState.WaitingForTrackTags
     };
+
+    private bool IsUrlValid(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+        if (!_supportedSchemes.Contains(uri.Scheme))
+        {
+            return false;
+        }
+        
+        if (string.IsNullOrWhiteSpace(uri.Host) || !uri.Host.Contains('.'))
+        {
+            return false;
+        }
+
+        return true;
+    }
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
         var text = message.Text ?? string.Empty;
@@ -40,6 +59,17 @@ public class TrackCommand : IBotCommand
             {
                 var url = parts[1];
                 _logger.LogInformation("Пользователь {ChatId} инициировал /track сразу с URL: {Url}", chatId, url);
+                if (!IsUrlValid(url))
+                {
+                    _logger.LogWarning("Пользователь {ChatId} прислал невалидный формат ссылки: {Url}", chatId, url);
+                    await botClient.SendMessage(
+                        chatId: chatId,
+                        text: "Некорректный формат ссылки. Пожалуйста, пришлите валидный URL (например, https://example.com/...)",
+                        cancellationToken: cancellationToken);
+    
+                    _stateManager.ClearState(chatId);
+                    return;
+                }
                 if (await _linkRepository.ExistsAsync(chatId, url, cancellationToken))
                 {
                     _logger.LogWarning("Пользователь {ChatId} пытался добавить дубликат URL: {Url}", chatId, url);
@@ -54,7 +84,7 @@ public class TrackCommand : IBotCommand
             // Если ввели просто /track
             _logger.LogInformation("Пользователь {ChatId} начал процесс /track (ожидание URL)", chatId);
             _stateManager.SetState(chatId, UserState.WaitingForTrackUrl);
-            await botClient.SendMessage(chatId, "Пришлите ссылку на ресурс (GitHub/StackOverflow), который хотите отслеживать:", cancellationToken: cancellationToken);
+            await botClient.SendMessage(chatId, "Пришлите ссылку на ресурс, который хотите отслеживать:", cancellationToken: cancellationToken);
             return;
         }
 
@@ -62,6 +92,17 @@ public class TrackCommand : IBotCommand
         {
             var url = text.Trim();
             _logger.LogInformation("Пользователь {ChatId} прислал URL для отслеживания: {Url}", chatId, url);
+            if (!IsUrlValid(url))
+            {
+                _logger.LogWarning("Пользователь {ChatId} прислал невалидный формат ссылки: {Url}", chatId, url);
+                await botClient.SendMessage(
+                    chatId: chatId,
+                    text: "Некорректный формат ссылки. Пожалуйста, пришлите валидный URL (например, https://example.com/...)",
+                    cancellationToken: cancellationToken);
+    
+                _stateManager.ClearState(chatId);
+                return;
+            }
             if (await _linkRepository.ExistsAsync(chatId, url, cancellationToken))
             {
                 _logger.LogWarning("Пользователь {ChatId} пытался добавить дубликат URL: {Url}", chatId, url);

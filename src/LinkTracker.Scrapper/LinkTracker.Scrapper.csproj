@@ -14,9 +14,7 @@
   <ItemGroup>
     <Folder Include="Clients\" />
     <Folder Include="Configuration\" />
-    <Folder Include="Controllers\" />
-    <Folder Include="Repositories\" />
-    <Folder Include="Services\" />
+      <Folder Include="Controllers\" />
   </ItemGroup>
 
 </Project>

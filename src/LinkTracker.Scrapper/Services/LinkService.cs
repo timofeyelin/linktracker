@@ -1,0 +1,48 @@
+﻿using LinkTracker.Scrapper.Abstractions;
+using LinkTracker.Scrapper.Domain;
+using LinkTracker.Scrapper.Exceptions;
+
+namespace LinkTracker.Scrapper.Services;
+
+public class LinkService : ILinkService
+{
+    private readonly ILinkRepository _linkRepository;
+    private readonly ITgChatRepository _chatRepository;
+
+    public LinkService(ILinkRepository linkRepository, ITgChatRepository chatRepository)
+    {
+        _linkRepository = linkRepository;
+        _chatRepository = chatRepository;
+    }
+
+    public async Task<TrackedLink?> AddLinkAsync(long tgChatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
+    {
+        if (!await _chatRepository.ExistsAsync(tgChatId, cancellationToken))
+        {
+            throw new ChatNotFoundException(tgChatId);
+        }
+
+        var link = await _linkRepository.AddAsync(tgChatId, url, tags, filters, cancellationToken);
+        return link ?? throw new LinkAlreadyTrackedException(url);
+    }
+
+    public async Task<TrackedLink?> RemoveLinkAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    {
+        if (!await _chatRepository.ExistsAsync(tgChatId, cancellationToken))
+        {
+            throw new ChatNotFoundException(tgChatId);
+        }
+
+        return await _linkRepository.RemoveAsync(tgChatId, url, cancellationToken);
+    }
+
+    public async Task<List<TrackedLink>> GetLinksAsync(long tgChatId, CancellationToken cancellationToken)
+    {
+        if (!await _chatRepository.ExistsAsync(tgChatId, cancellationToken))
+        {
+            throw new ChatNotFoundException(tgChatId);
+        }
+
+        return await _linkRepository.GetAllByChatIdAsync(tgChatId, cancellationToken);
+    }
+}

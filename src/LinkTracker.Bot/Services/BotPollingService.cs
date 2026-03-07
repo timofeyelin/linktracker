@@ -3,6 +3,7 @@ using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Services;
 
@@ -31,7 +32,10 @@ public class BotPollingService : BackgroundService
 
         foreach (var cmd in _commands)
         {
-            _registry.CommandsInfo[cmd.Command] = cmd.Description;
+            if (!_registry.CommandsInfo.TryAdd(cmd.Command, cmd.Description))
+            {
+                _logger.LogWarning("Обнаружен дубликат команды для реестра: {Command}", cmd.Command);
+            }
         }
 
         try
@@ -51,7 +55,7 @@ public class BotPollingService : BackgroundService
         }
 
         _logger.LogInformation("Бот начинает слушать сообщения...");
-        var receiverOptions = new ReceiverOptions { AllowedUpdates = [] };
+        var receiverOptions = new ReceiverOptions { AllowedUpdates = [UpdateType.Message] };
 
         await _botClient.ReceiveAsync(
             _updateHandler,
@@ -62,6 +66,9 @@ public class BotPollingService : BackgroundService
 
     private List<BotCommand> GetTelegramBotCommands()
     {
-        return _commands.Select(c => new BotCommand { Command = c.Command.Replace("/", ""), Description = c.Description }).ToList();
+        return _commands
+            .DistinctBy(c => c.Command)
+            .Select(c => new BotCommand { Command = c.Command.Replace("/", ""), Description = c.Description })
+            .ToList();
     }
 }

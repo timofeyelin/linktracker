@@ -12,8 +12,17 @@ public class UpdateHandler : IUpdateHandler
 
     public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger)
     {
-        _commands = commands.ToDictionary(c => c.Command, c => c);
+        _commands = new Dictionary<string, IBotCommand>();
         _logger = logger;
+        foreach (var command in commands)
+        {
+            if (!_commands.TryAdd(command.Command, command))
+            {
+                _logger.LogWarning(
+                    "Обнаружена дублирующаяся команда: {CommandName}. Вторая версия проигнорирована.",
+                    command.Command);
+            }
+        }
     }
 
     public async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)

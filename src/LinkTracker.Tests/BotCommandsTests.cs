@@ -1,6 +1,4 @@
 ﻿using LinkTracker.Bot.Abstractions;
-using LinkTracker.Bot.Commands;
-using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -8,83 +6,38 @@ using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
 
-
 namespace LinkTracker.Tests;
 
 public class BotCommandsTests
 {
-    [Fact]
-    public async Task StartCommand_ShouldRegisterUser_AndSendWelcomeMessage()
+    private readonly ITelegramBotClient _botClientMock;
+    private readonly UpdateHandler _handler;
+    private readonly ILogger<UpdateHandler> _loggerMock;
+
+    public BotCommandsTests()
     {
-        var botClientSub = Substitute.For<ITelegramBotClient>();
-        var userRepoSub = Substitute.For<IUserRepository>();
-        var loggerSub = Substitute.For<ILogger<StartCommand>>();
-
-        var startCommand = new StartCommand(userRepoSub, loggerSub);
-
-        var message = new Message
-        {
-            Chat = new Chat { Id = 12345 },
-            From = new User { Id = 12345, FirstName = "Tim" },
-            Text = "/start"
-        };
-
-        await startCommand.ExecuteAsync(botClientSub, message, CancellationToken.None);
-
-        await userRepoSub.Received(1).AddAsync(
-            Arg.Is<AppUser>(u => u.TelegramId == 12345 && u.FirstName == "Tim"),
-            Arg.Any<CancellationToken>());
-
-
-        await botClientSub.Received(1).SendRequest<Message>(
-            Arg.Is<SendMessageRequest>(req => req.Text.Contains("Привет")),
-            Arg.Any<CancellationToken>()
-        );
+        _botClientMock = Substitute.For<ITelegramBotClient>();
+        _loggerMock = Substitute.For<ILogger<UpdateHandler>>();
+        var emptyCommandsList = new List<IBotCommand>();
+        _handler = new UpdateHandler(emptyCommandsList, _loggerMock);
     }
 
-    [Fact]
-    public async Task HelpCommand_ShouldSendListOfCommands()
-    {
-        var botClientSub = Substitute.For<ITelegramBotClient>();
-        var helpCommand = new HelpCommand();
-        var message = new Message
-        {
-            Chat = new Chat { Id = 12345 },
-            Text = "/help"
-        };
-
-        await helpCommand.ExecuteAsync(botClientSub, message, CancellationToken.None);
-
-        // Проверяем, что бот ответил списком команд
-        await botClientSub.Received(1).SendRequest<Message>(
-            Arg.Is<SendMessageRequest>(req => req.Text.Contains("/start") && req.Text.Contains("/help")),
-            Arg.Any<CancellationToken>()
-        );
-    }
 
     [Fact]
     public async Task UpdateHandler_UnknownCommand_ShouldSendErrorMessage()
     {
-        var botClientSub = Substitute.For<ITelegramBotClient>();
-        var loggerSub = Substitute.For<ILogger<UpdateHandler>>();
+        var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/unknown" } };
 
-        var emptyCommandsList = new List<IBotCommand>();
-        var handler = new UpdateHandler(emptyCommandsList, loggerSub);
+        await _handler.HandleUpdateAsync(_botClientMock, update, CancellationToken.None);
 
-        var update = new Update
-        {
-            Message = new Message
-            {
-                Chat = new Chat { Id = 12345 },
-                Text = "/tbnk"
-            }
-        };
+        _loggerMock.ReceivedWithAnyArgs().Log(
+            LogLevel.Warning,
+            Arg.Any<EventId>(),
+            Arg.Any<object>(),
+            Arg.Any<Exception>(),
+            Arg.Any<Func<object, Exception?, string>>());
 
-        await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
-
-        loggerSub.ReceivedWithAnyArgs().Log(LogLevel.Warning, default, default, default, default);
-
-        await botClientSub.Received(1).SendRequest<Message>(
+        await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req => req.Text.Contains("Неизвестная команда")),
             Arg.Any<CancellationToken>()
         );

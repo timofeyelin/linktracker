@@ -1,14 +1,13 @@
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands;
 using LinkTracker.Bot.Configuration;
-using LinkTracker.Bot.Repositories;
 using LinkTracker.Bot.Services;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<BotConfiguration>(builder.Configuration.GetSection("BotConfiguration"));
+builder.Services.Configure<BotConfiguration>(builder.Configuration.GetSection(nameof(BotConfiguration)));
 builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
     .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
     {
@@ -16,11 +15,11 @@ builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
 
         return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
     });
-builder.Services.AddSingleton<IUserRepository, InMemoryUserRepository>();
 builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddHostedService<BotPollingService>();
+builder.Services.AddSingleton<BotCommandsRegistry>();
 var app = builder.Build();
 
 

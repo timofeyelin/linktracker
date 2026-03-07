@@ -1,6 +1,6 @@
 ﻿namespace LinkTracker.Bot.Configuration;
 
-public class BotConfiguration
+public record BotConfiguration
 {
-    public string BotToken { get; set; } = string.Empty;
+    public string BotToken { get; init; } = string.Empty;
 }

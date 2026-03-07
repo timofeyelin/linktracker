@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
@@ -15,6 +16,7 @@ public class StartCommand : IBotCommand
 
     public string Command => "/start";
     public string Description => "Запуск бота";
+    public UserState[] HandledStates { get; }
 
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {

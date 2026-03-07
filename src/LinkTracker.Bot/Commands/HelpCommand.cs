@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.Services;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -17,6 +18,7 @@ public class HelpCommand : IBotCommand
 
     public string Command => "/help";
     public string Description => "Показать список доступных команд";
+    public UserState[] HandledStates { get; }
 
 
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)

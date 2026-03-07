@@ -1,10 +1,8 @@
-﻿using LinkTracker.Bot.Abstractions;
+﻿﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
-using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
-using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Services;
 
@@ -14,17 +12,31 @@ public class UpdateHandler : IUpdateHandler
     private readonly Dictionary<UserState, IBotCommand> _stateCommands;
     private readonly ILogger<UpdateHandler> _logger;
     private readonly IUserStateManager _stateManager;
-    public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger)
+
+    public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger, IUserStateManager stateManager)
     {
-        _commands = new Dictionary<string, IBotCommand>();
         _logger = logger;
+        _stateManager = stateManager;
+        
+        _commands = new Dictionary<string, IBotCommand>();
+        _stateCommands = new Dictionary<UserState, IBotCommand>();
+
         foreach (var command in commands)
         {
             if (!_commands.TryAdd(command.Command, command))
             {
-                _logger.LogWarning(
-                    "Обнаружена дублирующаяся команда: {CommandName}. Вторая версия проигнорирована.",
-                    command.Command);
+                _logger.LogWarning("Обнаружена дублирующаяся команда: {CommandName}.", command.Command);
+            }
+            
+            if (command.HandledStates != null)
+            {
+                foreach (var state in command.HandledStates)
+                {
+                    if (!_stateCommands.TryAdd(state, command))
+                    {
+                        _logger.LogWarning("Состояние {State} уже обрабатывается другой командой!", state);
+                    }
+                }
             }
         }
     }
@@ -37,6 +49,7 @@ public class UpdateHandler : IUpdateHandler
         }
 
         var chatId = message.Chat.Id;
+
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
 
         var stateTuple = _stateManager.GetState(chatId);
@@ -44,6 +57,8 @@ public class UpdateHandler : IUpdateHandler
         var isSkipInTags = messageText == "/skip" && state == UserState.WaitingForTrackTags;
         if (messageText.StartsWith('/') && !isSkipInTags)
         {
+            _stateManager.ClearState(chatId);
+
             var commandName = messageText.Split(' ')[0];
             if (_commands.TryGetValue(commandName, out var command))
             {
@@ -58,8 +73,20 @@ public class UpdateHandler : IUpdateHandler
                     cancellationToken: cancellationToken
                 );
             }
+            return;
         }
 
+        if (state != UserState.None && _stateCommands.TryGetValue(state, out var stateCommand))
+        {
+            await stateCommand.ExecuteAsync(botClient, message, cancellationToken);
+        }
+        else if (state == UserState.None)
+        {
+            await botClient.SendMessage(
+                chatId: chatId,
+                text: "Я вас не понимаю. Выберите команду из меню или введите /help.",
+                cancellationToken: cancellationToken);
+        }
     }
 
     public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, HandleErrorSource source, CancellationToken cancellationToken)

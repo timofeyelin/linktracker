@@ -1,6 +1,9 @@
 @LinkTracker.Scrapper_HostAddress = http://localhost:5048
 
-GET {{LinkTracker.Scrapper_HostAddress}}/weatherforecast/
+### Тест клиента GitHub
+GET http://localhost:5048/test/github
 Accept: application/json
 
-###
+### Тест клиента StackOverflow
+GET http://localhost:5048/test/stackoverflow
+Accept: application/json

@@ -70,3 +70,21 @@ dotnet user-secrets set "BotConfiguration:BotToken" "ВАШ_ТОКЕН_СЮДА"
 dotnet run --project src/LinkTracker.Bot/LinkTracker.Bot.csproj
 Для запуска тестов используйте Test Runner вашей IDE или команду:
 dotnet test
+
+## Домашнее задание №2: REST API и сервис Scrapper
+
+Реализован микросервис Scrapper для фонового отслеживания обновлений (через Quartz) и настроено синхронное HTTP-взаимодействие между ним и Telegram-ботом.
+
+1. Настройка токена GitHub
+Откройте терминал в папке проекта LinkTracker.Scrapper и выполните:
+dotnet user-secrets init
+dotnet user-secrets set "GithubOptions:Token" "ВАШ_GITHUB_ТОКЕН"
+
+2. Запуск приложения
+Поскольку теперь проект состоит из двух микросервисов, их нужно запускать параллельно. В вашей IDE запустите оба проекта параллельно, либо запустите в двух разных терминалах:
+
+Терминал 1:
+dotnet run --project src/LinkTracker.Bot/LinkTracker.Bot.csproj
+
+Терминал 2:
+dotnet run --project src/LinkTracker.Scrapper/LinkTracker.Scrapper.csproj

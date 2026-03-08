@@ -3,9 +3,10 @@ using LinkTracker.Scrapper.Abstractions;
 
 namespace LinkTracker.Scrapper.Repositories;
 
-public class InMemoryTgChatRepository:ITgChatRepository
+public class InMemoryTgChatRepository : ITgChatRepository
 {
     private readonly ConcurrentDictionary<long, byte> _chats = new();
+
     public Task<bool> AddAsync(long chatId, CancellationToken cancellationToken)
     {
         return Task.FromResult(_chats.TryAdd(chatId, 0));

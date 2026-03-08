@@ -6,8 +6,8 @@ namespace LinkTracker.Scrapper.Services;
 
 public class LinkService : ILinkService
 {
-    private readonly ILinkRepository _linkRepository;
     private readonly ITgChatRepository _chatRepository;
+    private readonly ILinkRepository _linkRepository;
 
     public LinkService(ILinkRepository linkRepository, ITgChatRepository chatRepository)
     {
@@ -34,10 +34,10 @@ public class LinkService : ILinkService
         }
 
         var removedLink = await _linkRepository.RemoveAsync(tgChatId, url, cancellationToken);
-        
+
         if (removedLink == null)
         {
-            throw new LinkNotFoundException(url); 
+            throw new LinkNotFoundException(url);
         }
 
         return removedLink;
@@ -51,5 +51,15 @@ public class LinkService : ILinkService
         }
 
         return await _linkRepository.GetAllByChatIdAsync(tgChatId, cancellationToken);
+    }
+
+    public async Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken)
+    {
+        return await _linkRepository.GetAllLinksAsync(cancellationToken);
+    }
+
+    public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
+    {
+        await _linkRepository.UpdateLinkLastUpdatedAsync(id, newUpdatedAt, cancellationToken);
     }
 }

@@ -1,5 +1,5 @@
-﻿using LinkTracker.Bot.Commands;
-using LinkTracker.Bot.Services;
+﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Commands;
 using NSubstitute;
 using Telegram.Bot;
 using Telegram.Bot.Requests;
@@ -10,19 +10,30 @@ namespace LinkTracker.Tests.Commands;
 public class HelpCommandTests
 {
     private readonly ITelegramBotClient _botClientMock;
+    private readonly ICommandProvider _commandProviderMock;
     private readonly HelpCommand _helpCommand;
-    private readonly BotCommandsRegistry _registry;
 
     public HelpCommandTests()
     {
         _botClientMock = Substitute.For<ITelegramBotClient>();
 
-        _registry = new BotCommandsRegistry();
+        _commandProviderMock = Substitute.For<ICommandProvider>();
 
-        _registry.CommandsInfo.Add("/start", "Запуск бота");
-        _registry.CommandsInfo.Add("/help", "Показать список доступных команд");
 
-        _helpCommand = new HelpCommand(_registry);
+        var startCommandMock = Substitute.For<IBotCommand>();
+        startCommandMock.Command.Returns("/start");
+        startCommandMock.Description.Returns("Запуск бота");
+
+        var helpCommandMock = Substitute.For<IBotCommand>();
+        helpCommandMock.Command.Returns("/help");
+        helpCommandMock.Description.Returns("Показать список доступных команд");
+
+
+        _commandProviderMock.GetAvailableCommands()
+            .Returns(new[] { startCommandMock, helpCommandMock });
+
+
+        _helpCommand = new HelpCommand(_commandProviderMock);
     }
 
     [Fact]

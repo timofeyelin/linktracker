@@ -40,16 +40,14 @@ public class UpdateHandler : IUpdateHandler
             if (_commands.TryGetValue(commandName, out var command))
             {
                 await command.ExecuteAsync(botClient, message, cancellationToken);
+                return;
             }
-            else
-            {
-                _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, commandName);
-                await botClient.SendMessage(
-                    chatId,
-                    "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.",
-                    cancellationToken: cancellationToken
-                );
-            }
+
+            _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, commandName);
+            await botClient.SendMessage(
+                chatId,
+                "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.",
+                cancellationToken: cancellationToken);
         }
     }
 

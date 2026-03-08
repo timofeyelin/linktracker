@@ -42,4 +42,28 @@ public class BotCommandsTests
             Arg.Any<CancellationToken>()
         );
     }
+
+    [Fact]
+    public async Task UpdateHandler_KnownCommand_ShouldExecuteCommand()
+    {
+        var knownCommandMock = Substitute.For<IBotCommand>();
+        knownCommandMock.Command.Returns("/start");
+
+        var handler = new UpdateHandler(new[] { knownCommandMock }, _loggerMock);
+
+        var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/start" } };
+
+        await handler.HandleUpdateAsync(_botClientMock, update, CancellationToken.None);
+
+        await knownCommandMock.Received(1).ExecuteAsync(
+            _botClientMock,
+            update.Message,
+            Arg.Any<CancellationToken>()
+        );
+
+        await _botClientMock.DidNotReceive().SendRequest(
+            Arg.Any<SendMessageRequest>(),
+            Arg.Any<CancellationToken>()
+        );
+    }
 }

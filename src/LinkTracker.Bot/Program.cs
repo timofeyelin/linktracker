@@ -18,8 +18,8 @@ builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
 builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
+builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
 builder.Services.AddHostedService<BotPollingService>();
-builder.Services.AddSingleton<BotCommandsRegistry>();
 var app = builder.Build();
 
 

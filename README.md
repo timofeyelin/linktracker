@@ -71,7 +71,7 @@ dotnet run --project src/LinkTracker.Bot/LinkTracker.Bot.csproj
 Для запуска тестов используйте Test Runner вашей IDE или команду:
 dotnet test
 
-## Домашнее задание №2: REST API и сервис Scrapper
+## Домашнее задание №2:HTTP и планировщик задач
 
 Реализован микросервис Scrapper для фонового отслеживания обновлений (через Quartz) и настроено синхронное HTTP-взаимодействие между ним и Telegram-ботом.
 

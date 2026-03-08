@@ -24,8 +24,8 @@ builder.Services.AddTransient<IBotCommand, TrackCommand>();
 builder.Services.AddTransient<IBotCommand, CancelCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
+builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
 builder.Services.AddHostedService<BotPollingService>();
-builder.Services.AddSingleton<BotCommandsRegistry>();
 var app = builder.Build();
 
 

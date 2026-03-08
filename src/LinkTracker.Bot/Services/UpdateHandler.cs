@@ -1,5 +1,4 @@
-﻿﻿using LinkTracker.Bot.Abstractions;
-using LinkTracker.Bot.Domain;
+﻿using LinkTracker.Bot.Abstractions;
 using Telegram.Bot;
 using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
@@ -57,13 +56,18 @@ public class UpdateHandler : IUpdateHandler
         var isSkipInTags = messageText == "/skip" && state == UserState.WaitingForTrackTags;
         if (messageText.StartsWith('/') && !isSkipInTags)
         {
-            _stateManager.ClearState(chatId);
-
             var commandName = messageText.Split(' ')[0];
             if (_commands.TryGetValue(commandName, out var command))
             {
                 await command.ExecuteAsync(botClient, message, cancellationToken);
+                return;
             }
+
+            _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, commandName);
+            await botClient.SendMessage(
+                chatId,
+                "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.",
+                cancellationToken: cancellationToken);
             else
             {
                 _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, commandName);

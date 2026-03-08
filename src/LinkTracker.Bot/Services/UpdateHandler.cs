@@ -9,15 +9,15 @@ namespace LinkTracker.Bot.Services;
 public class UpdateHandler : IUpdateHandler
 {
     private readonly Dictionary<string, IBotCommand> _commands;
-    private readonly Dictionary<UserState, IBotCommand> _stateCommands;
     private readonly ILogger<UpdateHandler> _logger;
+    private readonly Dictionary<UserState, IBotCommand> _stateCommands;
     private readonly IUserStateManager _stateManager;
 
     public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger, IUserStateManager stateManager)
     {
         _logger = logger;
         _stateManager = stateManager;
-        
+
         _commands = new Dictionary<string, IBotCommand>();
         _stateCommands = new Dictionary<UserState, IBotCommand>();
 
@@ -27,7 +27,7 @@ public class UpdateHandler : IUpdateHandler
             {
                 _logger.LogWarning("Обнаружена дублирующаяся команда: {CommandName}.", command.Command);
             }
-            
+
             if (command.HandledStates != null)
             {
                 foreach (var state in command.HandledStates)
@@ -54,25 +54,27 @@ public class UpdateHandler : IUpdateHandler
 
         var stateTuple = _stateManager.GetState(chatId);
         var state = stateTuple.State;
-        var isSkipInTags = messageText == "/skip" && state == UserState.WaitingForTrackTags;
-        
-        if (messageText.StartsWith('/') && !isSkipInTags)
+        var isSkipCommandValid = messageText == "/skip" && state is UserState.WaitingForTrackTags or UserState.WaitingForTrackFilters;
+
+        if (messageText.StartsWith('/') && !isSkipCommandValid)
         {
             var commandName = messageText.Split(' ')[0];
-            
+
             if (_commands.TryGetValue(commandName, out var command))
             {
+                _stateManager.ClearState(chatId);
                 await command.ExecuteAsync(botClient, message, cancellationToken);
                 return;
             }
-            
+
+            _stateManager.ClearState(chatId);
             _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, commandName);
             await botClient.SendMessage(
-                chatId: chatId,
-                text: "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.",
+                chatId,
+                "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.",
                 cancellationToken: cancellationToken
             );
-            
+
             return;
         }
 
@@ -83,8 +85,8 @@ public class UpdateHandler : IUpdateHandler
         else if (state == UserState.None)
         {
             await botClient.SendMessage(
-                chatId: chatId,
-                text: "Я вас не понимаю. Выберите команду из меню или введите /help.",
+                chatId,
+                "Я вас не понимаю. Выберите команду из меню или введите /help.",
                 cancellationToken: cancellationToken);
         }
     }

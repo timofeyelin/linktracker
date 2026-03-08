@@ -1,6 +1,6 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Domain;
-using Microsoft.Extensions.Logging;
+using LinkTracker.Bot.DTOs;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
@@ -8,13 +8,13 @@ namespace LinkTracker.Bot.Commands;
 
 public class UntrackCommand : IBotCommand
 {
-    private readonly ILinkRepository _linkRepository;
     private readonly ILogger<UntrackCommand> _logger;
+    private readonly IScrapperClient _scrapperClient;
     private readonly IUserStateManager _stateManager;
 
-    public UntrackCommand(ILinkRepository linkRepository, ILogger<UntrackCommand> logger, IUserStateManager stateManager)
+    public UntrackCommand(IScrapperClient scrapperClient, ILogger<UntrackCommand> logger, IUserStateManager stateManager)
     {
-        _linkRepository = linkRepository;
+        _scrapperClient = scrapperClient;
         _logger = logger;
         _stateManager = stateManager;
     }
@@ -27,37 +27,30 @@ public class UntrackCommand : IBotCommand
     {
         var text = message.Text ?? string.Empty;
         var chatId = message.Chat.Id;
-        string? url = null;
-        if (text.StartsWith("/"))
-        {
-            var parts = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > 1)
-            {
-                url = parts[1];
-            }
-        }
-        else
-        {
-            url = text.Trim();
-        }
+        var url = text.StartsWith("/") && text.Split(' ').Length > 1 ? text.Split(' ')[1] : text.StartsWith("/") ? null : text.Trim();
+
         if (!string.IsNullOrEmpty(url))
         {
-            _logger.LogInformation("Пользователь {ChatId} пытается удалить ссылку: {Url}", chatId, url);
+            try
+            {
+                var request = new RemoveLinkRequest { Link = url };
+                await _scrapperClient.RemoveLinkAsync(chatId, request, cancellationToken);
 
-            var isRemoved = await _linkRepository.RemoveAsync(chatId, url, cancellationToken);
-
-            await botClient.SendMessage(
-                chatId: chatId,
-                text: isRemoved ? "Ссылка успешно удалена." : "Такой ссылки нет в вашем списке.",
-                cancellationToken: cancellationToken);
+                _logger.LogInformation("Пользователь {ChatId} удалил ссылку {Url}", chatId, url);
+                await botClient.SendMessage(chatId, "Ссылка успешно удалена.", cancellationToken: cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось удалить ссылку {Url} для пользователя {ChatId}", url, chatId);
+                await botClient.SendMessage(chatId, "Такой ссылки нет в вашем списке или произошла ошибка.", cancellationToken: cancellationToken);
+            }
 
             _stateManager.ClearState(chatId);
             return;
         }
+
+        _logger.LogInformation("Пользователь {ChatId} инициировал /untrack, ожидаем ссылку", chatId);
         _stateManager.SetState(chatId, UserState.WaitingForUntrackUrl);
-        await botClient.SendMessage(
-            chatId: chatId,
-            text: "Пришлите ссылку, которую нужно удалить:",
-            cancellationToken: cancellationToken);
+        await botClient.SendMessage(chatId, "Пришлите ссылку, которую нужно удалить:", cancellationToken: cancellationToken);
     }
 }

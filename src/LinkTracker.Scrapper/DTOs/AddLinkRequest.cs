@@ -1,8 +1,8 @@
 ﻿namespace LinkTracker.Scrapper.DTOs;
 
-public class AddLinkRequest
+public record AddLinkRequest
 {
-    public string Link { get; set; } = string.Empty;
-    public List<string> Tags { get; set; } = new();
-    public List<string> Filters { get; set; } = new();
+    public required string Link { get; init; }
+    public List<string> Tags { get; init; } = [];
+    public List<string> Filters { get; init; } = [];
 }

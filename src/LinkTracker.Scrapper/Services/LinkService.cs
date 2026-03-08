@@ -33,7 +33,14 @@ public class LinkService : ILinkService
             throw new ChatNotFoundException(tgChatId);
         }
 
-        return await _linkRepository.RemoveAsync(tgChatId, url, cancellationToken);
+        var removedLink = await _linkRepository.RemoveAsync(tgChatId, url, cancellationToken);
+        
+        if (removedLink == null)
+        {
+            throw new LinkNotFoundException(url); 
+        }
+
+        return removedLink;
     }
 
     public async Task<List<TrackedLink>> GetLinksAsync(long tgChatId, CancellationToken cancellationToken)

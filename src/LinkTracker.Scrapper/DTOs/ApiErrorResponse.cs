@@ -1,6 +1,6 @@
 ﻿namespace LinkTracker.Scrapper.DTOs;
 
-public class ApiErrorResponse
+public record ApiErrorResponse
 {
     public string Description { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;

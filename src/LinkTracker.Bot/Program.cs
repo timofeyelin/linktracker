@@ -25,7 +25,9 @@ builder.Services.AddTransient<IBotCommand, CancelCommand>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
 builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
+builder.Services.AddSingleton<ILinkRepository, InMemoryLinkRepository>();
 builder.Services.AddHostedService<BotPollingService>();
+builder.Services.AddControllers();
 var app = builder.Build();
 
 

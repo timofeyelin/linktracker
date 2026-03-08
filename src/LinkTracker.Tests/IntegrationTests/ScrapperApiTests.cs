@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using LinkTracker.Scrapper;
 using LinkTracker.Scrapper.Abstractions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -8,28 +9,26 @@ using NSubstitute;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
-public class ScrapperApiTests : IClassFixture<WebApplicationFactory<LinkTracker.Scrapper.Program>>
+public class ScrapperApiTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly HttpClient _client;
 
-    public ScrapperApiTests(WebApplicationFactory<LinkTracker.Scrapper.Program> factory)
+    public ScrapperApiTests(WebApplicationFactory<Program> factory)
     {
-
         var factoryWithMocks = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureTestServices(services =>
             {
-
                 var githubClientMock = Substitute.For<IGithubClient>();
                 var stackOverflowClientMock = Substitute.For<IStackOverflowClient>();
                 var botClientMock = Substitute.For<IBotClient>();
-                
+
                 services.AddSingleton(githubClientMock);
                 services.AddSingleton(stackOverflowClientMock);
                 services.AddSingleton(botClientMock);
             });
         });
-        
+
         _client = factoryWithMocks.CreateClient();
     }
 
@@ -41,20 +40,21 @@ public class ScrapperApiTests : IClassFixture<WebApplicationFactory<LinkTracker.
         {
             request.Content = JsonContent.Create(body);
         }
+
         return request;
     }
 
     [Fact]
     public async Task Test3_1_AddAndGetLink_ShouldReturnOk()
     {
-        var chatId = 10L; 
+        var chatId = 10L;
         var uniqueLink = "https://github.com/test/repo1";
-        
+
         await _client.PostAsync($"/tg-chat/{chatId}", null);
-        
+
         var addResponse = await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = uniqueLink }));
         Assert.Equal(HttpStatusCode.OK, addResponse.StatusCode);
-        
+
         var getResponse = await _client.SendAsync(CreateRequest(HttpMethod.Get, "/links", chatId));
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
 

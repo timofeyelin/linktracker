@@ -21,7 +21,7 @@ public class CancelCommand : IBotCommand
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
         var chatId = message.Chat.Id;
-        
+
         _stateManager.ClearState(chatId);
 
         await botClient.SendMessage(

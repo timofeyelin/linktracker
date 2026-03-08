@@ -28,7 +28,7 @@ builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder.Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
 {
     var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
-    
+
     client.BaseAddress = new Uri("https://api.github.com");
     client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
 
@@ -41,9 +41,11 @@ builder.Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
 builder.Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
 {
     var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
-    
+
     if (string.IsNullOrWhiteSpace(botOptions.BaseAddress))
+    {
         throw new InvalidOperationException("Bot URL не настроен");
+    }
 
     client.BaseAddress = new Uri(botOptions.BaseAddress);
 });
@@ -71,7 +73,9 @@ app.MapControllers();
 
 app.Run();
 
-namespace LinkTracker.Scrapper 
+namespace LinkTracker.Scrapper
 {
-    public partial class Program { }
+    public class Program
+    {
+    }
 }

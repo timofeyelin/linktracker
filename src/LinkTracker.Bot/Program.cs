@@ -41,5 +41,7 @@ app.Run();
 
 namespace LinkTracker.Bot
 {
-    public partial class Program { }
+    public class Program
+    {
+    }
 }

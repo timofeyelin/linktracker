@@ -1,34 +1,34 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using LinkTracker.Bot;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.DTOs;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using NSubstitute;
 using Telegram.Bot;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
-public class BotApiTests : IClassFixture<WebApplicationFactory<LinkTracker.Bot.Program>>
+public class BotApiTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private readonly HttpClient _client;
 
-    public BotApiTests(WebApplicationFactory<LinkTracker.Bot.Program> factory)
+    public BotApiTests(WebApplicationFactory<Program> factory)
     {
-
         var factoryWithMocks = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureTestServices(services =>
             {
-
                 var telegramBotClientMock = Substitute.For<ITelegramBotClient>();
-                
+
                 var scrapperClientMock = Substitute.For<IScrapperClient>();
-                
-                services.RemoveAll<Microsoft.Extensions.Hosting.IHostedService>();
-                
+
+                services.RemoveAll<IHostedService>();
+
                 services.AddSingleton(telegramBotClientMock);
                 services.AddSingleton(scrapperClientMock);
             });
@@ -40,13 +40,7 @@ public class BotApiTests : IClassFixture<WebApplicationFactory<LinkTracker.Bot.P
     [Fact]
     public async Task Test1_CorrectUpdate_ShouldReturnOk()
     {
-        var validPayload = new LinkUpdate 
-        { 
-            Id = 1, 
-            Url = "https://github.com/test/test", 
-            Description = "Обновление", 
-            TgChatIds = new[] { 12345L } 
-        };
+        var validPayload = new LinkUpdate { Id = 1, Url = "https://github.com/test/test", Description = "Обновление", TgChatIds = new[] { 12345L } };
 
         var response = await _client.PostAsJsonAsync("/updates", validPayload);
 

@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -24,9 +25,11 @@ public class StartCommand(ILogger<StartCommand> logger, IScrapperClient scrapper
             logger.LogWarning(ex, "Не удалось зарегистрировать чат {ChatId} (возможно, уже существует)", chatId);
         }
 
+        var welcomeText = string.Format(ReplyMessages.StartWelcomeTemplate, message.From?.FirstName);
+
         await botClient.SendMessage(
             chatId,
-            $"Привет, {message.From?.FirstName}! Я помогу тебе отслеживать обновления по ссылкам. Введи /help для списка команд.",
+            welcomeText,
             cancellationToken: cancellationToken);
     }
 }

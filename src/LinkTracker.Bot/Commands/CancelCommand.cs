@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -19,7 +20,7 @@ public class CancelCommand(IUserStateManager stateManager) : IBotCommand
 
         await botClient.SendMessage(
             chatId,
-            "Действие отменено.",
+            ReplyMessages.CancelSuccess,
             cancellationToken: cancellationToken);
     }
 }

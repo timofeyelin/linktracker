@@ -1,5 +1,6 @@
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands;
+using LinkTracker.Bot.Constants;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Telegram.Bot;
@@ -31,8 +32,10 @@ public class StartCommandTests
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
         await _scrapperClientMock.Received(1).RegisterChatAsync(12345, Arg.Any<CancellationToken>());
+
+        var expectedText = string.Format(ReplyMessages.StartWelcomeTemplate, "Tim");
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains("Привет")),
+            Arg.Is<SendMessageRequest>(req => req.Text == expectedText),
             Arg.Any<CancellationToken>()
         );
     }
@@ -47,8 +50,9 @@ public class StartCommandTests
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
+        var expectedText = string.Format(ReplyMessages.StartWelcomeTemplate, "Tim");
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains("Привет")),
+            Arg.Is<SendMessageRequest>(req => req.Text == expectedText),
             Arg.Any<CancellationToken>()
         );
     }

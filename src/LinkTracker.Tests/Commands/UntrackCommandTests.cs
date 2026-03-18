@@ -1,5 +1,6 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.DTOs;
 using Microsoft.Extensions.Logging;
@@ -34,15 +35,13 @@ public class UntrackCommandTests
     {
         var message = new Message { Chat = new Chat { Id = _chatId }, Text = "/untrack" };
 
-
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
 
         _stateManagerMock.Received(1).SetState(_chatId, UserState.WaitingForUntrackUrl);
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == _chatId &&
-                req.Text.Contains("Пришлите ссылку")),
+                req.Text.Contains(ReplyMessages.UntrackEnterUrl)),
             Arg.Any<CancellationToken>());
     }
 
@@ -54,7 +53,6 @@ public class UntrackCommandTests
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
-
         await _scrapperClientMock.Received(1).RemoveLinkAsync(
             _chatId,
             Arg.Is<RemoveLinkRequest>(r => r.Link == url),
@@ -65,7 +63,7 @@ public class UntrackCommandTests
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == _chatId &&
-                req.Text.Contains("успешно удалена")),
+                req.Text.Contains(ReplyMessages.UntrackSuccess)),
             Arg.Any<CancellationToken>());
     }
 
@@ -78,16 +76,14 @@ public class UntrackCommandTests
         _scrapperClientMock.RemoveLinkAsync(_chatId, Arg.Any<RemoveLinkRequest>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new Exception("Link not found"));
 
-
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
 
         _stateManagerMock.Received(1).ClearState(_chatId);
 
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == _chatId &&
-                req.Text.Contains("Такой ссылки нет")),
+                req.Text.Contains(ReplyMessages.UntrackNotFoundOrError)),
             Arg.Any<CancellationToken>());
     }
 
@@ -96,7 +92,6 @@ public class UntrackCommandTests
     {
         var url = "https://github.com/test/repo";
         var message = new Message { Chat = new Chat { Id = _chatId }, Text = $"/untrack {url}" };
-
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
@@ -110,7 +105,7 @@ public class UntrackCommandTests
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == _chatId &&
-                req.Text.Contains("успешно удалена")),
+                req.Text.Contains(ReplyMessages.UntrackSuccess)),
             Arg.Any<CancellationToken>());
     }
 }

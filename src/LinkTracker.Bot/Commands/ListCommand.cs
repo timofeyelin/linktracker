@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -23,7 +24,7 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 
             if (allLinks.Count == 0)
             {
-                await botClient.SendMessage(chatId, "У вас пока нет отслеживаемых ссылок. Используйте /track, чтобы добавить первую!", cancellationToken: cancellationToken);
+                await botClient.SendMessage(chatId, ReplyMessages.ListEmpty, cancellationToken: cancellationToken);
                 return;
             }
 
@@ -36,13 +37,18 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 
                 if (allLinks.Count == 0)
                 {
-                    await botClient.SendMessage(chatId, $"У вас нет ссылок с тегом '{targetTag}'.", cancellationToken: cancellationToken);
+                    var text = string.Format(ReplyMessages.ListEmptyForTagTemplate, targetTag);
+                    await botClient.SendMessage(chatId, text, cancellationToken: cancellationToken);
                     return;
                 }
             }
 
             var sb = new StringBuilder();
-            sb.AppendLine(targetTag == null ? "Все ссылки:" : $"Ссылки с тегом '{targetTag}':");
+            var headerText = targetTag == null
+                ? ReplyMessages.ListAllLinksHeader
+                : string.Format(ReplyMessages.ListTagLinksHeaderTemplate, targetTag);
+
+            sb.AppendLine(headerText);
             for (var i = 0; i < allLinks.Count; i++)
             {
                 var link = allLinks[i];
@@ -54,7 +60,7 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
         catch (Exception ex)
         {
             logger.LogError(ex, "Ошибка при получении списка ссылок для {ChatId}", chatId);
-            await botClient.SendMessage(chatId, "Произошла ошибка при получении списка ссылок. Возможно, вы еще не зарегистрированы (/start).", cancellationToken: cancellationToken);
+            await botClient.SendMessage(chatId, ReplyMessages.ListError, cancellationToken: cancellationToken);
         }
     }
 }

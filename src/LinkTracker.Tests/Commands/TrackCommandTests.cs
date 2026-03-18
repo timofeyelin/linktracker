@@ -1,5 +1,6 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.DTOs;
 using Microsoft.Extensions.Logging;
@@ -60,7 +61,7 @@ public class TrackCommandTests
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.ToLower().Contains("некорректн")),
+            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains(ReplyMessages.TrackInvalidUrlFormat)),
             Arg.Any<CancellationToken>());
     }
 
@@ -78,7 +79,7 @@ public class TrackCommandTests
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.ToLower().Contains("уже отслеживается")),
+            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains(ReplyMessages.TrackLinkAlreadyTracked)),
             Arg.Any<CancellationToken>());
     }
 }

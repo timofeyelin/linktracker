@@ -1,5 +1,6 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.DTOs;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -20,7 +21,6 @@ public class ListCommandTests
     {
         _botClientMock = Substitute.For<ITelegramBotClient>();
         _loggerMock = Substitute.For<ILogger<ListCommand>>();
-
         _scrapperClientMock = Substitute.For<IScrapperClient>();
 
         _command = new ListCommand(_scrapperClientMock, _loggerMock);
@@ -35,14 +35,12 @@ public class ListCommandTests
         _scrapperClientMock.GetLinksAsync(chatId, Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = new List<LinkResponse>() });
 
-
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
 
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == chatId &&
-                req.Text.Contains("У вас пока нет отслеживаемых ссылок")),
+                req.Text.Contains(ReplyMessages.ListEmpty)),
             Arg.Any<CancellationToken>());
     }
 
@@ -51,7 +49,6 @@ public class ListCommandTests
     {
         var chatId = 123L;
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list" };
-
 
         var links = new List<LinkResponse> { new() { Url = "https://github.com/test/repo1" }, new() { Url = "https://stackoverflow.com/questions/123" } };
 
@@ -65,7 +62,7 @@ public class ListCommandTests
                 req.ChatId.Identifier == chatId &&
                 req.Text.Contains("https://github.com/test/repo1") &&
                 req.Text.Contains("https://stackoverflow.com/questions/123") &&
-                req.Text.Contains("Все ссылки:")),
+                req.Text.Contains(ReplyMessages.ListAllLinksHeader)),
             Arg.Any<CancellationToken>());
     }
 
@@ -80,16 +77,14 @@ public class ListCommandTests
         _scrapperClientMock.GetLinksAsync(chatId, Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = links });
 
-
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
 
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == chatId &&
                 req.Text.Contains("https://github.com/work/project") &&
                 !req.Text.Contains("https://youtube.com/funvideo") &&
-                req.Text.Contains("Ссылки с тегом 'work':")),
+                req.Text.Contains(string.Format(ReplyMessages.ListTagLinksHeaderTemplate, "work"))),
             Arg.Any<CancellationToken>());
     }
 
@@ -109,14 +104,13 @@ public class ListCommandTests
         var command = new ListCommand(scrapperSub, loggerSub);
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list" };
 
-
         await command.ExecuteAsync(botClientSub, message, CancellationToken.None);
-
 
         await botClientSub.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.Text.Contains("https://github.com/user/repo1") &&
-                req.Text.Contains("https://stackoverflow.com/questions/123")),
+                req.Text.Contains("https://stackoverflow.com/questions/123") &&
+                req.Text.Contains(ReplyMessages.ListAllLinksHeader)),
             Arg.Any<CancellationToken>());
     }
 }

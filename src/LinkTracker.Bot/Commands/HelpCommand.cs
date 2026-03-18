@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -20,7 +21,7 @@ public class HelpCommand(ICommandProvider commandProvider) : IBotCommand
             .DistinctBy(c => c.Command)
             .Select(c => $"{c.Command} — {c.Description}");
 
-        var text = "Доступные команды:\n" + string.Join("\n", commandLines);
+        var text = ReplyMessages.HelpHeader + string.Join("\n", commandLines);
 
         await botClient.SendMessage(
             message.Chat.Id,

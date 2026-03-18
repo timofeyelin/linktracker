@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.DTOs;
 using Telegram.Bot;
@@ -26,12 +27,12 @@ public class UntrackCommand(IScrapperClient scrapperClient, ILogger<UntrackComma
                 await scrapperClient.RemoveLinkAsync(chatId, request, cancellationToken);
 
                 logger.LogInformation("Пользователь {ChatId} удалил ссылку {Url}", chatId, url);
-                await botClient.SendMessage(chatId, "Ссылка успешно удалена.", cancellationToken: cancellationToken);
+                await botClient.SendMessage(chatId, ReplyMessages.UntrackSuccess, cancellationToken: cancellationToken);
             }
             catch (Exception ex)
             {
                 logger.LogWarning(ex, "Не удалось удалить ссылку {Url} для пользователя {ChatId}", url, chatId);
-                await botClient.SendMessage(chatId, "Такой ссылки нет в вашем списке или произошла ошибка.", cancellationToken: cancellationToken);
+                await botClient.SendMessage(chatId, ReplyMessages.UntrackNotFoundOrError, cancellationToken: cancellationToken);
             }
 
             stateManager.ClearState(chatId);
@@ -40,6 +41,6 @@ public class UntrackCommand(IScrapperClient scrapperClient, ILogger<UntrackComma
 
         logger.LogInformation("Пользователь {ChatId} инициировал /untrack, ожидаем ссылку", chatId);
         stateManager.SetState(chatId, UserState.WaitingForUntrackUrl);
-        await botClient.SendMessage(chatId, "Пришлите ссылку, которую нужно удалить:", cancellationToken: cancellationToken);
+        await botClient.SendMessage(chatId, ReplyMessages.UntrackEnterUrl, cancellationToken: cancellationToken);
     }
 }

@@ -3,18 +3,11 @@ using LinkTracker.Scrapper.DTOs;
 
 namespace LinkTracker.Scrapper.Clients;
 
-public class BotClient : IBotClient
+public class BotClient(HttpClient httpClient) : IBotClient
 {
-    private readonly HttpClient _httpClient;
-
-    public BotClient(HttpClient httpClient)
-    {
-        _httpClient = httpClient;
-    }
-
     public async Task SendUpdateAsync(LinkUpdate update, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PostAsJsonAsync("/updates", update, cancellationToken);
+        var response = await httpClient.PostAsJsonAsync("/updates", update, cancellationToken);
 
         response.EnsureSuccessStatusCode();
     }

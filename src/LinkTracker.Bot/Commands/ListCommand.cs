@@ -6,17 +6,8 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class ListCommand : IBotCommand
+public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> logger) : IBotCommand
 {
-    private readonly ILogger<ListCommand> _logger;
-    private readonly IScrapperClient _scrapperClient;
-
-    public ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> logger)
-    {
-        _scrapperClient = scrapperClient;
-        _logger = logger;
-    }
-
     public string Command => "/list";
     public string Description => "Показать отслеживаемые ссылки";
     public UserState[] HandledStates => Array.Empty<UserState>();
@@ -27,7 +18,7 @@ public class ListCommand : IBotCommand
 
         try
         {
-            var response = await _scrapperClient.GetLinksAsync(chatId, cancellationToken);
+            var response = await scrapperClient.GetLinksAsync(chatId, cancellationToken);
             var allLinks = response.Links;
 
             if (allLinks.Count == 0)
@@ -62,7 +53,7 @@ public class ListCommand : IBotCommand
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка при получении списка ссылок для {ChatId}", chatId);
+            logger.LogError(ex, "Ошибка при получении списка ссылок для {ChatId}", chatId);
             await botClient.SendMessage(chatId, "Произошла ошибка при получении списка ссылок. Возможно, вы еще не зарегистрированы (/start).", cancellationToken: cancellationToken);
         }
     }

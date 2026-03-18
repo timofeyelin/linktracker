@@ -4,20 +4,13 @@ using LinkTracker.Scrapper.DTOs;
 
 namespace LinkTracker.Scrapper.Clients;
 
-public class GithubClient : IGithubClient
+public class GithubClient(HttpClient httpClient) : IGithubClient
 {
-    private readonly HttpClient _httpClient;
-
-    public GithubClient(HttpClient httpClient)
-    {
-        _httpClient = httpClient;
-    }
-
     public async Task<GithubRepositoryResponse?> GetRepositoryAsync(string owner, string repo, CancellationToken cancellationToken = default)
     {
         var url = $"/repos/{owner}/{repo}";
 
-        var response = await _httpClient.GetAsync(url, cancellationToken);
+        var response = await httpClient.GetAsync(url, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {

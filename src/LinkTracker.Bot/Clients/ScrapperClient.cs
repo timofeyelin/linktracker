@@ -3,24 +3,17 @@ using LinkTracker.Bot.DTOs;
 
 namespace LinkTracker.Bot.Clients;
 
-public class ScrapperClient : IScrapperClient
+public class ScrapperClient(HttpClient httpClient) : IScrapperClient
 {
-    private readonly HttpClient _httpClient;
-
-    public ScrapperClient(HttpClient httpClient)
-    {
-        _httpClient = httpClient;
-    }
-
     public async Task RegisterChatAsync(long id, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.PostAsync($"/tg-chat/{id}", null, cancellationToken);
+        var response = await httpClient.PostAsync($"/tg-chat/{id}", null, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
     public async Task DeleteChatAsync(long id, CancellationToken cancellationToken = default)
     {
-        var response = await _httpClient.DeleteAsync($"/tg-chat/{id}", cancellationToken);
+        var response = await httpClient.DeleteAsync($"/tg-chat/{id}", cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
@@ -29,7 +22,7 @@ public class ScrapperClient : IScrapperClient
         var request = new HttpRequestMessage(HttpMethod.Get, "/links");
         request.Headers.Add("Tg-Chat-Id", tgChatId.ToString());
 
-        var response = await _httpClient.SendAsync(request, cancellationToken);
+        var response = await httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var result = await response.Content.ReadFromJsonAsync<ListLinksResponse>(cancellationToken);
@@ -42,7 +35,7 @@ public class ScrapperClient : IScrapperClient
         request.Headers.Add("Tg-Chat-Id", tgChatId.ToString());
         request.Content = JsonContent.Create(requestBody);
 
-        var response = await _httpClient.SendAsync(request, cancellationToken);
+        var response = await httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var result = await response.Content.ReadFromJsonAsync<LinkResponse>(cancellationToken);
@@ -55,7 +48,7 @@ public class ScrapperClient : IScrapperClient
         request.Headers.Add("Tg-Chat-Id", tgChatId.ToString());
         request.Content = JsonContent.Create(requestBody);
 
-        var response = await _httpClient.SendAsync(request, cancellationToken);
+        var response = await httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         var result = await response.Content.ReadFromJsonAsync<LinkResponse>(cancellationToken);

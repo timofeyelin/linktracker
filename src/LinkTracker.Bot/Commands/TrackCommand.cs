@@ -6,19 +6,9 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class TrackCommand : IBotCommand
+public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> logger, IUserStateManager stateManager) : IBotCommand
 {
-    private readonly ILogger<TrackCommand> _logger;
-    private readonly IScrapperClient _scrapperClient;
-    private readonly IUserStateManager _stateManager;
     private readonly string[] _supportedSchemes = [Uri.UriSchemeHttps, Uri.UriSchemeHttp];
-
-    public TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> logger, IUserStateManager stateManager)
-    {
-        _scrapperClient = scrapperClient;
-        _logger = logger;
-        _stateManager = stateManager;
-    }
 
     public string Command => "/track";
     public string Description => "Начать отслеживание ссылки";
@@ -29,7 +19,7 @@ public class TrackCommand : IBotCommand
     {
         var text = message.Text ?? string.Empty;
         var chatId = message.Chat.Id;
-        var currentState = _stateManager.GetState(chatId);
+        var currentState = stateManager.GetState(chatId);
 
         if (text.StartsWith("/track"))
         {
@@ -37,11 +27,11 @@ public class TrackCommand : IBotCommand
             if (parts.Length > 1)
             {
                 var url = parts[1];
-                _logger.LogInformation("Пользователь {ChatId} инициировал /track сразу с URL: {Url}", chatId, url);
+                logger.LogInformation("Пользователь {ChatId} инициировал /track сразу с URL: {Url}", chatId, url);
                 if (!IsUrlValid(url))
                 {
                     await botClient.SendMessage(chatId, "Некорректный формат ссылки.", cancellationToken: cancellationToken);
-                    _stateManager.ClearState(chatId);
+                    stateManager.ClearState(chatId);
                     return;
                 }
 
@@ -51,12 +41,12 @@ public class TrackCommand : IBotCommand
                     return;
                 }
 
-                _stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
+                stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
                 await botClient.SendMessage(chatId, "Ссылка принята! Теперь введите теги через запятую (или /skip):", cancellationToken: cancellationToken);
                 return;
             }
 
-            _stateManager.SetState(chatId, UserState.WaitingForTrackUrl);
+            stateManager.SetState(chatId, UserState.WaitingForTrackUrl);
             await botClient.SendMessage(chatId, "Пришлите ссылку на ресурс, который хотите отслеживать:", cancellationToken: cancellationToken);
             return;
         }
@@ -67,18 +57,18 @@ public class TrackCommand : IBotCommand
             if (!IsUrlValid(url))
             {
                 await botClient.SendMessage(chatId, "Некорректный формат ссылки.", cancellationToken: cancellationToken);
-                _stateManager.ClearState(chatId);
+                stateManager.ClearState(chatId);
                 return;
             }
 
             if (await IsLinkAlreadyTracked(chatId, url, cancellationToken))
             {
                 await botClient.SendMessage(chatId, "Эта ссылка уже отслеживается.", cancellationToken: cancellationToken);
-                _stateManager.ClearState(chatId);
+                stateManager.ClearState(chatId);
                 return;
             }
 
-            _stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
+            stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
             await botClient.SendMessage(chatId, "Ссылка принята! Теперь введите теги через запятую (или /skip):", cancellationToken: cancellationToken);
             return;
         }
@@ -89,7 +79,7 @@ public class TrackCommand : IBotCommand
             var tags = text == "/skip" ? new List<string>() : text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
 
             var tagsJoined = string.Join(",", tags);
-            _stateManager.SetState(chatId, UserState.WaitingForTrackFilters, $"{url}\n{tagsJoined}");
+            stateManager.SetState(chatId, UserState.WaitingForTrackFilters, $"{url}\n{tagsJoined}");
             await botClient.SendMessage(chatId, "Теги сохранены! Теперь введите фильтры через запятую (или /skip):", cancellationToken: cancellationToken);
             return;
         }
@@ -105,17 +95,17 @@ public class TrackCommand : IBotCommand
             {
                 var request = new AddLinkRequest { Link = url, Tags = tags.ToArray(), Filters = filters.ToArray() };
 
-                await _scrapperClient.AddLinkAsync(chatId, request, cancellationToken);
+                await scrapperClient.AddLinkAsync(chatId, request, cancellationToken);
 
                 await botClient.SendMessage(chatId, "Ссылка успешно добавлена в список отслеживаемых!", cancellationToken: cancellationToken);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Не удалось сохранить ссылку {Url} для {ChatId}", url, chatId);
+                logger.LogWarning(ex, "Не удалось сохранить ссылку {Url} для {ChatId}", url, chatId);
                 await botClient.SendMessage(chatId, "Произошла ошибка при сохранении ссылки на сервере.", cancellationToken: cancellationToken);
             }
 
-            _stateManager.ClearState(chatId);
+            stateManager.ClearState(chatId);
         }
     }
 
@@ -123,7 +113,7 @@ public class TrackCommand : IBotCommand
     {
         try
         {
-            var linksResponse = await _scrapperClient.GetLinksAsync(chatId, ct);
+            var linksResponse = await scrapperClient.GetLinksAsync(chatId, ct);
             return linksResponse.Links.Any(l => l.Url == url);
         }
         catch

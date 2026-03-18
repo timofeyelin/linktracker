@@ -5,15 +5,8 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class CancelCommand : IBotCommand
+public class CancelCommand(IUserStateManager stateManager) : IBotCommand
 {
-    private readonly IUserStateManager _stateManager;
-
-    public CancelCommand(IUserStateManager stateManager)
-    {
-        _stateManager = stateManager;
-    }
-
     public string Command => "/cancel";
     public string Description => "Отменить текущее действие";
     public UserState[] HandledStates => Array.Empty<UserState>();
@@ -22,7 +15,7 @@ public class CancelCommand : IBotCommand
     {
         var chatId = message.Chat.Id;
 
-        _stateManager.ClearState(chatId);
+        stateManager.ClearState(chatId);
 
         await botClient.SendMessage(
             chatId,

@@ -5,16 +5,8 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class HelpCommand : IBotCommand
+public class HelpCommand(ICommandProvider commandProvider) : IBotCommand
 {
-    private readonly ICommandProvider _commandProvider;
-
-    public HelpCommand(ICommandProvider commandProvider)
-    {
-        _commandProvider = commandProvider;
-    }
-
-
     public string Command => "/help";
     public string Description => "Показать список доступных команд";
     public UserState[] HandledStates { get; }
@@ -22,7 +14,7 @@ public class HelpCommand : IBotCommand
 
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
-        var commands = _commandProvider.GetAvailableCommands();
+        var commands = commandProvider.GetAvailableCommands();
 
         var commandLines = commands
             .DistinctBy(c => c.Command)

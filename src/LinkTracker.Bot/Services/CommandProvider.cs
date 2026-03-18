@@ -2,17 +2,10 @@
 
 namespace LinkTracker.Bot.Services;
 
-public class CommandProvider : ICommandProvider
+public class CommandProvider(IServiceProvider serviceProvider) : ICommandProvider
 {
-    private readonly IServiceProvider _serviceProvider;
-
-    public CommandProvider(IServiceProvider serviceProvider)
-    {
-        _serviceProvider = serviceProvider;
-    }
-
     public IEnumerable<IBotCommand> GetAvailableCommands()
     {
-        return _serviceProvider.GetServices<IBotCommand>();
+        return serviceProvider.GetServices<IBotCommand>();
     }
 }

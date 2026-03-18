@@ -7,17 +7,8 @@ namespace LinkTracker.Bot.Controllers;
 
 [ApiController]
 [Route("updates")]
-public class UpdatesController : ControllerBase
+public class UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesController> logger) : ControllerBase
 {
-    private readonly ITelegramBotClient _botClient;
-    private readonly ILogger<UpdatesController> _logger;
-
-    public UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesController> logger)
-    {
-        _botClient = botClient;
-        _logger = logger;
-    }
-
     [HttpPost]
     public async Task<IActionResult> ProcessUpdate([FromBody] LinkUpdate? updateRequest, CancellationToken cancellationToken)
     {
@@ -33,7 +24,7 @@ public class UpdatesController : ControllerBase
             });
         }
 
-        _logger.LogInformation("Получено обновление для ссылки {Url}. Отправляем уведомления {Count} пользователям...",
+        logger.LogInformation("Получено обновление для ссылки {Url}. Отправляем уведомления {Count} пользователям...",
             updateRequest.Url, updateRequest.TgChatIds.Length);
 
 
@@ -41,7 +32,7 @@ public class UpdatesController : ControllerBase
         {
             try
             {
-                await _botClient.SendMessage(
+                await botClient.SendMessage(
                     chatId,
                     $"<b>Обновление по отслеживаемой ссылке!</b>\n\n<a href=\"{updateRequest.Url}\">{updateRequest.Url}</a>\n\n<i>{updateRequest.Description}</i>",
                     ParseMode.Html,
@@ -50,7 +41,7 @@ public class UpdatesController : ControllerBase
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Не удалось отправить уведомление в чат {ChatId}", chatId);
+                logger.LogWarning(ex, "Не удалось отправить уведомление в чат {ChatId}", chatId);
             }
         }
 

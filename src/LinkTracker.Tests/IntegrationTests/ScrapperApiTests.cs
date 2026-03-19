@@ -1,6 +1,5 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
-using LinkTracker.Scrapper;
 using LinkTracker.Scrapper.Abstractions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -9,11 +8,11 @@ using NSubstitute;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
-public class ScrapperApiTests : IClassFixture<WebApplicationFactory<Program>>
+public class ScrapperApiTests : IClassFixture<WebApplicationFactory<ScrapperApiMarker>>
 {
     private readonly HttpClient _client;
 
-    public ScrapperApiTests(WebApplicationFactory<Program> factory)
+    public ScrapperApiTests(WebApplicationFactory<ScrapperApiMarker> factory)
     {
         var factoryWithMocks = factory.WithWebHostBuilder(builder =>
         {

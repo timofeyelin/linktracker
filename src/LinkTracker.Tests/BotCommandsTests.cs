@@ -18,16 +18,13 @@ public class BotCommandsTests
         var loggerSub = Substitute.For<ILogger<UpdateHandler>>();
         var stateManagerSub = Substitute.For<IUserStateManager>();
 
-
-        stateManagerSub.GetState(Arg.Any<long>()).Returns((UserState.None, null));
+        stateManagerSub.GetState(Arg.Any<long>()).Returns(UserState.None);
 
         var emptyCommandsList = new List<IBotCommand>();
-
 
         var handler = new UpdateHandler(emptyCommandsList, loggerSub, stateManagerSub);
 
         var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/unknown" } };
-
 
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
 
@@ -45,21 +42,16 @@ public class BotCommandsTests
         var loggerSub = Substitute.For<ILogger<UpdateHandler>>();
         var stateManagerSub = Substitute.For<IUserStateManager>();
 
-
-        stateManagerSub.GetState(Arg.Any<long>()).Returns((UserState.None, null));
-
+        stateManagerSub.GetState(Arg.Any<long>()).Returns(UserState.None);
 
         var knownCommandMock = Substitute.For<IBotCommand>();
         knownCommandMock.Command.Returns("/start");
-
 
         var handler = new UpdateHandler(new[] { knownCommandMock }, loggerSub, stateManagerSub);
 
         var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/start" } };
 
-
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
-
 
         await knownCommandMock.Received(1).ExecuteAsync(
             botClientSub,

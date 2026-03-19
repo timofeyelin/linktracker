@@ -6,12 +6,10 @@ namespace LinkTracker.Scrapper.Repositories;
 
 public class InMemoryLinkRepository : ILinkRepository
 {
-    private record LinkKey(long TgChatId, string Url);
-
     private readonly ConcurrentDictionary<LinkKey, TrackedLink> _links = new();
-    
+
     private readonly Lock _writeLock = new();
-    private long _nextId = 0;
+    private long _nextId;
 
     public Task<TrackedLink?> AddAsync(long tgChatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
@@ -25,7 +23,7 @@ public class InMemoryLinkRepository : ILinkRepository
             }
 
             var newId = ++_nextId;
-            
+
             var newLink = new TrackedLink
             {
                 Id = newId,
@@ -36,7 +34,7 @@ public class InMemoryLinkRepository : ILinkRepository
             };
 
             _links.TryAdd(key, newLink);
-            
+
             return Task.FromResult<TrackedLink?>(Clone(newLink));
         }
     }
@@ -55,7 +53,7 @@ public class InMemoryLinkRepository : ILinkRepository
 
         return Task.FromResult<TrackedLink?>(null);
     }
-    
+
     public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
     {
         var userLinks = _links.Values
@@ -83,19 +81,19 @@ public class InMemoryLinkRepository : ILinkRepository
         lock (_writeLock)
         {
             var linkKvp = _links.FirstOrDefault(kvp => kvp.Value.Id == id);
-            
+
             if (linkKvp.Value != null)
             {
                 var updatedLink = Clone(linkKvp.Value);
                 updatedLink.LastUpdatedAt = newUpdatedAt;
-                
+
                 _links.TryUpdate(linkKvp.Key, updatedLink, linkKvp.Value);
             }
         }
-        
+
         return Task.CompletedTask;
     }
-    
+
     private static TrackedLink Clone(TrackedLink source)
     {
         return new TrackedLink
@@ -108,4 +106,6 @@ public class InMemoryLinkRepository : ILinkRepository
             Filters = source.Filters?.ToList() ?? []
         };
     }
+
+    private record LinkKey(long TgChatId, string Url);
 }

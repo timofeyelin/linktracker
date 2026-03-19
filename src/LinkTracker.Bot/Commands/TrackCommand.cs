@@ -20,6 +20,7 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
     {
         var text = message.Text ?? string.Empty;
         var chatId = message.Chat.Id;
+
         var currentState = stateManager.GetState(chatId);
 
         if (text.StartsWith(Command))
@@ -28,20 +29,19 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
             return;
         }
 
-        switch (currentState.State)
+        switch (currentState)
         {
             case UserState.WaitingForTrackUrl:
                 await HandleUrlInputAsync(botClient, chatId, text, cancellationToken);
                 break;
             case UserState.WaitingForTrackTags:
-                await HandleTagsInputAsync(botClient, chatId, text, currentState.Data, cancellationToken);
+                await HandleTagsInputAsync(botClient, chatId, text, cancellationToken);
                 break;
             case UserState.WaitingForTrackFilters:
-                await HandleFiltersInputAsync(botClient, chatId, text, currentState.Data, cancellationToken);
+                await HandleFiltersInputAsync(botClient, chatId, text, cancellationToken);
                 break;
         }
     }
-
 
     private async Task HandleInitialCommandAsync(ITelegramBotClient botClient, long chatId, string text, CancellationToken cancellationToken)
     {
@@ -79,38 +79,40 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
         await botClient.SendMessage(chatId, ReplyMessages.TrackEnterTags, cancellationToken: cancellationToken);
     }
 
-    private async Task HandleTagsInputAsync(ITelegramBotClient botClient, long chatId, string text, string? currentData, CancellationToken cancellationToken)
+    private async Task HandleTagsInputAsync(ITelegramBotClient botClient, long chatId, string text, CancellationToken cancellationToken)
     {
-        var url = currentData!;
+        var state = stateManager.GetState<string>(chatId);
+        var url = state.Data!;
+
         var tags = text == "/skip" ? [] : text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
 
-        var tagsJoined = string.Join(",", tags);
-        stateManager.SetState(chatId, UserState.WaitingForTrackFilters, $"{url}\n{tagsJoined}");
+        var nextData = new TrackStateData(url, tags);
+        stateManager.SetState(chatId, UserState.WaitingForTrackFilters, nextData);
+
         await botClient.SendMessage(chatId, ReplyMessages.TrackEnterFilters, cancellationToken: cancellationToken);
     }
 
-    private async Task HandleFiltersInputAsync(ITelegramBotClient botClient, long chatId, string text, string? currentData, CancellationToken cancellationToken)
+    private async Task HandleFiltersInputAsync(ITelegramBotClient botClient, long chatId, string text, CancellationToken cancellationToken)
     {
-        var dataParts = currentData!.Split('\n');
-        var url = dataParts[0];
-        var tags = dataParts.Length > 1 && !string.IsNullOrEmpty(dataParts[1]) ? dataParts[1].Split(',').ToList() : new List<string>();
+        var state = stateManager.GetState<TrackStateData>(chatId);
+        var data = state.Data!;
+
         var filters = text == "/skip" ? [] : text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
 
         try
         {
-            var request = new AddLinkRequest { Link = url, Tags = tags.ToArray(), Filters = filters.ToArray() };
+            var request = new AddLinkRequest { Link = data.Url, Tags = data.Tags.ToArray(), Filters = filters.ToArray() };
             await scrapperClient.AddLinkAsync(chatId, request, cancellationToken);
             await botClient.SendMessage(chatId, ReplyMessages.TrackSuccess, cancellationToken: cancellationToken);
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Не удалось сохранить ссылку {Url} для {ChatId}", url, chatId);
+            logger.LogWarning(ex, "Не удалось сохранить ссылку {Url} для {ChatId}", data.Url, chatId);
             await botClient.SendMessage(chatId, ReplyMessages.TrackServerError, cancellationToken: cancellationToken);
         }
 
         stateManager.ClearState(chatId);
     }
-
 
     private async Task<bool> IsLinkAlreadyTracked(long chatId, string url, CancellationToken ct)
     {
@@ -132,4 +134,6 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
                !string.IsNullOrWhiteSpace(uri.Host) &&
                uri.Host.Contains('.');
     }
+
+    internal record TrackStateData(string Url, List<string> Tags);
 }

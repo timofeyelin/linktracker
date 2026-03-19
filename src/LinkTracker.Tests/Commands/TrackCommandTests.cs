@@ -34,8 +34,12 @@ public class TrackCommandTests
     public async Task TrackCommand_ValidFlow_ShouldSaveEverything()
     {
         var url = "https://github.com/user/repo";
-        var tags = "work,dev";
-        _stateManagerMock.GetState(_chatId).Returns((UserState.WaitingForTrackFilters, $"{url}\n{tags}"));
+
+        _stateManagerMock.GetState(_chatId).Returns(UserState.WaitingForTrackFilters);
+
+        var mockStateData = new TrackCommand.TrackStateData(url, new List<string> { "work", "dev" });
+        _stateManagerMock.GetState<TrackCommand.TrackStateData>(_chatId)
+            .Returns((UserState.WaitingForTrackFilters, mockStateData));
 
         _scrapperClientMock.AddLinkAsync(_chatId, Arg.Any<AddLinkRequest>(), Arg.Any<CancellationToken>())
             .Returns(new LinkResponse { Id = 1, Url = url, Tags = new List<string> { "work", "dev" }, Filters = new List<string> { "pulls" } });
@@ -55,7 +59,7 @@ public class TrackCommandTests
     [Fact]
     public async Task TrackCommand_InvalidUrl_ShouldNotifyUser()
     {
-        _stateManagerMock.GetState(_chatId).Returns((UserState.WaitingForTrackUrl, (string?)null));
+        _stateManagerMock.GetState(_chatId).Returns(UserState.WaitingForTrackUrl);
         var message = new Message { Chat = new Chat { Id = _chatId }, Text = "tbank://github.com/user/repo" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
@@ -69,7 +73,7 @@ public class TrackCommandTests
     public async Task TrackCommand_DuplicateUrl_ShouldNotifyAlreadyTracked()
     {
         var duplicateUrl = "https://github.com/user/repo";
-        _stateManagerMock.GetState(_chatId).Returns((UserState.WaitingForTrackUrl, (string?)null));
+        _stateManagerMock.GetState(_chatId).Returns(UserState.WaitingForTrackUrl);
 
         _scrapperClientMock.GetLinksAsync(_chatId, Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = new List<LinkResponse> { new() { Id = 1, Url = duplicateUrl } }, Size = 1 });

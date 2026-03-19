@@ -1,6 +1,5 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
-using LinkTracker.Bot;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.DTOs;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -13,11 +12,11 @@ using Telegram.Bot;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
-public class BotApiTests : IClassFixture<WebApplicationFactory<Program>>
+public class BotApiTests : IClassFixture<WebApplicationFactory<BotApiMarker>>
 {
     private readonly HttpClient _client;
 
-    public BotApiTests(WebApplicationFactory<Program> factory)
+    public BotApiTests(WebApplicationFactory<BotApiMarker> factory)
     {
         var factoryWithMocks = factory.WithWebHostBuilder(builder =>
         {

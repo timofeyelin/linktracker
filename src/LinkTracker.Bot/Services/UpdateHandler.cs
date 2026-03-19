@@ -52,8 +52,7 @@ public class UpdateHandler : IUpdateHandler
 
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
 
-        var stateTuple = _stateManager.GetState(chatId);
-        var state = stateTuple.State;
+        var state = _stateManager.GetState(chatId);
         var isSkipCommandValid = messageText == "/skip" && state is UserState.WaitingForTrackTags or UserState.WaitingForTrackFilters;
 
         if (messageText.StartsWith('/') && !isSkipCommandValid)

@@ -13,5 +13,8 @@
         <PackageReference Include="Quartz" Version="3.16.1"/>
         <PackageReference Include="Telegram.Bot" Version="22.9.0"/>
     </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="LinkTracker.Tests"/>
+    </ItemGroup>
 
 </Project>

@@ -89,7 +89,10 @@ public class LinkUpdaterJob(
     {
         var uri = new Uri(link.Url);
         var segments = uri.AbsolutePath.Trim('/').Split('/');
-        if (segments.Length < 2 || !long.TryParse(segments[1], out var questionId))
+
+        if (segments.Length < 2 ||
+            !segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) ||
+            !long.TryParse(segments[1], out var questionId))
         {
             return (false, null, null);
         }

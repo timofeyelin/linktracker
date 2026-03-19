@@ -10,7 +10,7 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
     public void OnException(ExceptionContext context)
     {
         var exception = context.Exception;
-        
+
         logger.LogError(exception, "Перехвачено необработанное исключение: {Message}", exception.Message);
 
         var errorResponse = new ApiErrorResponse
@@ -19,7 +19,6 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
             Code = "500",
             ExceptionName = exception.GetType().Name,
             ExceptionMessage = exception.Message,
-            
             Stacktrace = env.IsDevelopment()
                 ? exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? []
                 : []

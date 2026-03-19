@@ -1,4 +1,5 @@
-﻿using LinkTracker.Bot.DTOs;
+﻿using System.Net;
+using LinkTracker.Bot.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Telegram.Bot;
 using Telegram.Bot.Types.Enums;
@@ -27,6 +28,9 @@ public class UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesCont
         logger.LogInformation("Получено обновление для ссылки {Url}. Отправляем уведомления {Count} пользователям...",
             updateRequest.Url, updateRequest.TgChatIds.Length);
 
+        var safeUrl = WebUtility.HtmlEncode(updateRequest.Url);
+        var safeDescription = WebUtility.HtmlEncode(updateRequest.Description);
+        var messageText = $"<b>Обновление по отслеживаемой ссылке!</b>\n\n<a href=\"{safeUrl}\">{safeUrl}</a>\n\n<i>{safeDescription}</i>";
 
         foreach (var chatId in updateRequest.TgChatIds)
         {
@@ -34,7 +38,7 @@ public class UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesCont
             {
                 await botClient.SendMessage(
                     chatId,
-                    $"<b>Обновление по отслеживаемой ссылке!</b>\n\n<a href=\"{updateRequest.Url}\">{updateRequest.Url}</a>\n\n<i>{updateRequest.Description}</i>",
+                    messageText,
                     ParseMode.Html,
                     cancellationToken: cancellationToken
                 );

@@ -5,19 +5,24 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace LinkTracker.Scrapper.Filters;
 
-public class GlobalExceptionFilter : IExceptionFilter
+public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalExceptionFilter> logger) : IExceptionFilter
 {
     public void OnException(ExceptionContext context)
     {
         var exception = context.Exception;
+        
+        logger.LogError(exception, "Перехвачено необработанное исключение: {Message}", exception.Message);
 
         var errorResponse = new ApiErrorResponse
         {
             Description = "Произошла ошибка при обработке запроса",
-            Code = "400",
+            Code = "500",
             ExceptionName = exception.GetType().Name,
             ExceptionMessage = exception.Message,
-            Stacktrace = exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? new List<string>()
+            
+            Stacktrace = env.IsDevelopment()
+                ? exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? []
+                : []
         };
 
         if (exception is ChatNotFoundException)
@@ -43,7 +48,7 @@ public class GlobalExceptionFilter : IExceptionFilter
         }
         else
         {
-            context.Result = new BadRequestObjectResult(errorResponse);
+            context.Result = new ObjectResult(errorResponse) { StatusCode = 500 };
         }
 
         context.ExceptionHandled = true;

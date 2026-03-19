@@ -68,9 +68,19 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
             return;
         }
 
-        if (await IsLinkAlreadyTracked(chatId, url, cancellationToken))
+        try
         {
-            await botClient.SendMessage(chatId, ReplyMessages.TrackLinkAlreadyTracked, cancellationToken: cancellationToken);
+            if (await IsLinkAlreadyTracked(chatId, url, cancellationToken))
+            {
+                await botClient.SendMessage(chatId, ReplyMessages.TrackLinkAlreadyTracked, cancellationToken: cancellationToken);
+                stateManager.ClearState(chatId);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Ошибка при проверке ссылок для {ChatId}. Скрапер недоступен.", chatId);
+            await botClient.SendMessage(chatId, ReplyMessages.TrackServerError, cancellationToken: cancellationToken);
             stateManager.ClearState(chatId);
             return;
         }
@@ -116,15 +126,8 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
 
     private async Task<bool> IsLinkAlreadyTracked(long chatId, string url, CancellationToken ct)
     {
-        try
-        {
-            var linksResponse = await scrapperClient.GetLinksAsync(chatId, ct);
-            return linksResponse.Links.Any(l => l.Url == url);
-        }
-        catch
-        {
-            return false;
-        }
+        var linksResponse = await scrapperClient.GetLinksAsync(chatId, ct);
+        return linksResponse.Links.Any(l => l.Url == url);
     }
 
     private bool IsUrlValid(string url)

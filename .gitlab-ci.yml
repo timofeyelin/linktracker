@@ -57,4 +57,7 @@ integration_test:
       allow_failure: false
     - when: never
   script:
+    - export DOCKER_HOST="tcp://docker:2376"
+    - export DOCKER_TLS_VERIFY="1"
+    - export DOCKER_CERT_PATH="/certs/client"
     - dotnet test --filter "Category=Integration"

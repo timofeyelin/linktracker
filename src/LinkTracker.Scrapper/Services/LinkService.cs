@@ -1,6 +1,6 @@
-﻿using LinkTracker.Scrapper.Abstractions;
-using LinkTracker.Scrapper.Domain;
-using LinkTracker.Scrapper.Exceptions;
+﻿using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.Domain;
+using LinkTracker.Scrapper.Core.Exceptions;
 
 namespace LinkTracker.Scrapper.Services;
 

@@ -1,6 +1,6 @@
-﻿using LinkTracker.Scrapper.Abstractions;
-using LinkTracker.Scrapper.Domain;
-using LinkTracker.Scrapper.DTOs;
+﻿using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.Domain;
+using LinkTracker.Scrapper.Core.DTOs;
 using Quartz;
 
 namespace LinkTracker.Scrapper.Services;

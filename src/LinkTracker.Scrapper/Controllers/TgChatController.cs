@@ -1,4 +1,4 @@
-﻿using LinkTracker.Scrapper.Abstractions;
+﻿using LinkTracker.Scrapper.Core.Abstractions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LinkTracker.Scrapper.Controllers;

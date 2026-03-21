@@ -1,6 +1,6 @@
 ﻿using System.Net;
-using LinkTracker.Scrapper.Abstractions;
-using LinkTracker.Scrapper.DTOs;
+using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.DTOs;
 
 namespace LinkTracker.Scrapper.Clients;
 

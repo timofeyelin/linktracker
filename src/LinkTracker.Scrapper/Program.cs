@@ -1,11 +1,11 @@
 using System.Net;
 using Dapper;
-using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Configuration;
+using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.DataAccess.Orm.Orm;
+using LinkTracker.Scrapper.DataAccess.Sql.Sql;
 using LinkTracker.Scrapper.Filters;
-using LinkTracker.Scrapper.Repositories.Orm;
-using LinkTracker.Scrapper.Repositories.Sql;
 using LinkTracker.Scrapper.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -103,6 +103,9 @@ app.MapControllers();
 
 app.Run();
 
-public class ScrapperApiMarker
+namespace LinkTracker.Scrapper
 {
+    public class ScrapperApiMarker
+    {
+    }
 }

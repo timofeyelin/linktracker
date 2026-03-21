@@ -1,6 +1,6 @@
 ﻿using System.Collections.Concurrent;
-using LinkTracker.Scrapper.Abstractions;
-using LinkTracker.Scrapper.Domain;
+using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.Domain;
 
 namespace LinkTracker.Scrapper.Repositories;
 

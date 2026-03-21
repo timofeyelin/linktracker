@@ -1,5 +1,5 @@
 ﻿using System.Collections.Concurrent;
-using LinkTracker.Scrapper.Abstractions;
+using LinkTracker.Scrapper.Core.Abstractions;
 
 namespace LinkTracker.Scrapper.Repositories;
 

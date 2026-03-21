@@ -1,5 +1,5 @@
-﻿using LinkTracker.Scrapper.Abstractions;
-using LinkTracker.Scrapper.DTOs;
+﻿using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.DTOs;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LinkTracker.Scrapper.Controllers;

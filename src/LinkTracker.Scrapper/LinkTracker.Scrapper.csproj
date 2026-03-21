@@ -19,4 +19,10 @@
         <PackageReference Include="Quartz.Extensions.Hosting" Version="3.16.1"/>
     </ItemGroup>
 
+    <ItemGroup>
+        <ProjectReference Include="..\LinkTracker.Scrapper.Core\LinkTracker.Scrapper.Core.csproj"/>
+        <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Orm\LinkTracker.Scrapper.DataAccess.Orm.csproj"/>
+        <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Sql\LinkTracker.Scrapper.DataAccess.Sql.csproj"/>
+    </ItemGroup>
+
 </Project>

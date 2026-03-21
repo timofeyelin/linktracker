@@ -11,6 +11,7 @@ namespace LinkTracker.Tests.IntegrationTests;
 
 public class ConfigurationTests
 {
+    [Trait("Category", "Integration")]
     [Theory]
     [InlineData("SQL", typeof(SqlLinkRepository))]
     [InlineData("ORM", typeof(OrmLinkRepository))]

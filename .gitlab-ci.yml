@@ -1,10 +1,10 @@
 image: mcr.microsoft.com/dotnet/sdk:9.0
 
 variables:
-  DOCKER_HOST: tcp://docker:2375
+  DOCKER_HOST: tcp://localhost:2375
   DOCKER_TLS_CERTDIR: ""
   DOCKER_DRIVER: overlay2
-  TESTCONTAINERS_HOST_OVERRIDE: "docker"
+  TESTCONTAINERS_HOST_OVERRIDE: "localhost"
   TESTCONTAINERS_RYUK_DISABLED: "true"
 
 stages:
@@ -31,9 +31,9 @@ linter:
 module_test:
   stage: test
   services:
-    - name: docker:27-dind
+    - name: docker:24.0.5-dind
       alias: docker
-      command: ["--tls=false"]
+      command: ["--tls=false", "--host=tcp://0.0.0.0:2375"]
   needs:
     - job: build
   rules:
@@ -42,16 +42,14 @@ module_test:
       allow_failure: false
     - when: never
   before_script:
+    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
     - |
-      echo "Waiting for Docker daemon at $DOCKER_HOST..."
-      for i in $(seq 1 30); do
-        if dotnet test --help > /dev/null 2>&1; then
-          if (echo > /dev/tcp/docker/2375) >/dev/null 2>&1; then
-            echo "Docker is ready!"
-            break
-          fi
+      for i in $(seq 1 45); do
+        if curl -sf http://localhost:2375/_ping > /dev/null 2>&1; then
+          echo "Docker is ready!"
+          break
         fi
-        echo "Attempt $i/30 - Docker not ready..."
+        echo "Attempt $i/45 - Docker not ready yet..."
         sleep 2
       done
   script:

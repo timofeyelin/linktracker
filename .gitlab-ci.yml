@@ -1,10 +1,10 @@
 image: mcr.microsoft.com/dotnet/sdk:9.0
 
 variables:
-  DOCKER_HOST: tcp://localhost:2375
+  DOCKER_HOST: tcp://docker:2375
   DOCKER_TLS_CERTDIR: ""
   DOCKER_DRIVER: overlay2
-  TESTCONTAINERS_HOST_OVERRIDE: "localhost"
+  TESTCONTAINERS_HOST_OVERRIDE: "docker"
   TESTCONTAINERS_RYUK_DISABLED: "true"
 
 stages:
@@ -45,7 +45,7 @@ module_test:
     - apt-get update -qq && apt-get install -y -qq curl > /dev/null
     - |
       for i in $(seq 1 45); do
-        if curl -sf http://localhost:2375/_ping > /dev/null 2>&1; then
+        if curl -sf http://docker:2375/_ping > /dev/null 2>&1; then
           echo "Docker is ready!"
           break
         fi

@@ -88,3 +88,48 @@ dotnet run --project src/LinkTracker.Bot/LinkTracker.Bot.csproj
 
 Терминал 2:
 dotnet run --project src/LinkTracker.Scrapper/LinkTracker.Scrapper.csproj
+
+## Домашнее задание №3: База данных
+
+Реализовано хранение данных в PostgreSQL с двумя провайдерами: raw SQL (Dapper) и ORM (Entity Framework Core).
+
+### Структура базы данных
+
+- tg_chats — пользователи (chat_id)
+- links — отслеживаемые ссылки
+- subscriptions — связь пользователей с ссылками
+- tag — теги пользователей
+- subscription_tags — связь подписок с тегами
+
+### Запуск с базой данных
+
+1. Создайте файл `.env` в корне проекта:
+
+DB_USER=postgres
+DB_PASSWORD=your_password
+
+
+2. Запустите PostgreSQL и миграции:
+
+docker compose up -d
+
+
+3. Настройте connection string через User Secrets:
+
+cd src/LinkTracker.Scrapper
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5433;Database=scrapper;Username=postgres;Password=your_password"
+
+4. Выберите способ работы с БД:
+
+dotnet user-secrets set "access-type" "ORM" или "SQL"
+
+
+5. Запустите приложение:
+
+dotnet run --project src/LinkTracker.Scrapper/LinkTracker.Scrapper.csproj
+
+
+Запуск тестов
+
+Тесты используют Testcontainers и автоматически поднимают PostgreSQL в Docker:
+dotnet test

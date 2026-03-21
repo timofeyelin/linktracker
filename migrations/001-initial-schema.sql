@@ -25,7 +25,7 @@ create table subscriptions
     id         bigserial primary key,
     chat_id    bigint      not null references tg_chats (chat_id) on delete cascade,
     link_id    bigint      not null references links (id) on delete cascade,
-    filters    text[] not null default '{}',
+    filters    text[]      not null default '{}',
     created_at timestamptz not null default now(),
 
     unique (chat_id, link_id),

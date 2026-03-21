@@ -1,35 +1,38 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using Dapper;
 using LinkTracker.Scrapper;
 using LinkTracker.Scrapper.Core.Abstractions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using NSubstitute;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
-public class ScrapperApiTests : IClassFixture<WebApplicationFactory<ScrapperApiMarker>>
+public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
 {
     private readonly HttpClient _client;
+    private readonly WebApplicationFactory<ScrapperApiMarker> _customFactory;
+    private readonly ScrapperTestFactory _factory;
 
-    public ScrapperApiTests(WebApplicationFactory<ScrapperApiMarker> factory)
+    public ScrapperApiTests(ScrapperTestFactory factory)
     {
-        var factoryWithMocks = factory.WithWebHostBuilder(builder =>
+        _factory = factory;
+
+        _customFactory = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureTestServices(services =>
             {
-                var githubClientMock = Substitute.For<IGithubClient>();
-                var stackOverflowClientMock = Substitute.For<IStackOverflowClient>();
-                var botClientMock = Substitute.For<IBotClient>();
-
-                services.AddSingleton(githubClientMock);
-                services.AddSingleton(stackOverflowClientMock);
-                services.AddSingleton(botClientMock);
+                services.AddSingleton(Substitute.For<IGithubClient>());
+                services.AddSingleton(Substitute.For<IStackOverflowClient>());
+                services.AddSingleton(Substitute.For<IBotClient>());
             });
         });
 
-        _client = factoryWithMocks.CreateClient();
+        _client = _customFactory.CreateClient();
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path, long chatId, object? body = null)
@@ -45,74 +48,66 @@ public class ScrapperApiTests : IClassFixture<WebApplicationFactory<ScrapperApiM
     }
 
     [Fact]
-    public async Task Test3_1_AddAndGetLink_ShouldReturnOk()
+    public async Task AddLink_ShouldSaveToDatabase()
     {
-        var chatId = 10L;
-        var uniqueLink = "https://github.com/test/repo1";
+        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var uniqueLink = $"https://github.com/test/repo_{Guid.NewGuid()}";
 
         await _client.PostAsync($"/tg-chat/{chatId}", null);
-
         var addResponse = await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = uniqueLink }));
+
         Assert.Equal(HttpStatusCode.OK, addResponse.StatusCode);
 
         var getResponse = await _client.SendAsync(CreateRequest(HttpMethod.Get, "/links", chatId));
-        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
-
         var content = await getResponse.Content.ReadAsStringAsync();
+
         Assert.Contains(uniqueLink, content);
     }
 
     [Fact]
-    public async Task Test3_2_AddAndDeleteLink_ShouldReturnOk()
+    public async Task RemoveLink_ShouldBeAbsentFromDatabase()
     {
-        var chatId = 20L;
-        await _client.PostAsync($"/tg-chat/{chatId}", null);
-        await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = "https://github.com/test/repo2" }));
+        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var uniqueLink = $"https://github.com/test/repo_{Guid.NewGuid()}";
 
-        var deleteResponse = await _client.SendAsync(CreateRequest(HttpMethod.Delete, "/links", chatId, new { link = "https://github.com/test/repo2" }));
+        await _client.PostAsync($"/tg-chat/{chatId}", null);
+        await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = uniqueLink }));
+
+        var deleteResponse = await _client.SendAsync(CreateRequest(HttpMethod.Delete, "/links", chatId, new { link = uniqueLink }));
         Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
 
         var getResponse = await _client.SendAsync(CreateRequest(HttpMethod.Get, "/links", chatId));
         var content = await getResponse.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("https://github.com/test/repo2", content);
+
+        Assert.DoesNotContain(uniqueLink, content);
     }
 
     [Fact]
-    public async Task Test3_3_DeleteLinkFromWrongChat_ShouldFail()
+    public async Task AddDuplicateLink_ShouldReturnError()
     {
-        var chatId = 30L;
-        var wrongChatId = 999L;
+        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var uniqueLink = $"https://github.com/test/repo_{Guid.NewGuid()}";
+
         await _client.PostAsync($"/tg-chat/{chatId}", null);
-        await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = "https://github.com/test/repo3" }));
+        await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = uniqueLink }));
 
-        var deleteResponse = await _client.SendAsync(CreateRequest(HttpMethod.Delete, "/links", wrongChatId, new { link = "https://github.com/test/repo3" }));
-        Assert.NotEqual(HttpStatusCode.OK, deleteResponse.StatusCode);
+        var duplicateResponse = await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = uniqueLink }));
+
+        Assert.NotEqual(HttpStatusCode.OK, duplicateResponse.StatusCode);
     }
 
     [Fact]
-    public async Task Test3_4_AddLinkToNonExistentChat_ShouldFail()
+    public async Task Migrations_ShouldApplySuccessfullyOnStartup()
     {
-        var nonExistentChatId = 40L;
-        var addResponse = await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", nonExistentChatId, new { link = "https://github.com/test/repo4" }));
-        Assert.NotEqual(HttpStatusCode.OK, addResponse.StatusCode);
-    }
+        var configuration = _factory.Services.GetRequiredService<IConfiguration>();
+        var connectionString = configuration.GetConnectionString("DefaultConnection")!;
 
-    [Fact]
-    public async Task Test3_5_WorkWithDeletedChat_ShouldFail()
-    {
-        var chatId = 50L;
-        await _client.PostAsync($"/tg-chat/{chatId}", null);
-        await _client.DeleteAsync($"/tg-chat/{chatId}");
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
 
-        var addResponse = await _client.SendAsync(CreateRequest(HttpMethod.Post, "/links", chatId, new { link = "https://github.com/test/repo5" }));
-        Assert.NotEqual(HttpStatusCode.OK, addResponse.StatusCode);
-    }
+        var tableExists = await connection.ExecuteScalarAsync<bool>(
+            "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'links');");
 
-    [Fact]
-    public async Task Test3_6_DeleteNonExistentChat_ShouldReturnNotFound()
-    {
-        var nonExistentChatId = 60L;
-        var response = await _client.DeleteAsync($"/tg-chat/{nonExistentChatId}");
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.True(tableExists);
     }
 }

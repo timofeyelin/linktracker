@@ -11,11 +11,14 @@
 
     <ItemGroup>
         <PackageReference Include="coverlet.collector" Version="6.0.0"/>
+        <PackageReference Include="Dapper" Version="2.1.72"/>
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="9.0.13"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0"/>
+        <PackageReference Include="Npgsql" Version="10.0.2"/>
         <PackageReference Include="NSubstitute" Version="5.3.0"/>
         <PackageReference Include="Quartz" Version="3.16.1"/>
         <PackageReference Include="Quartz.Extensions.Hosting" Version="3.16.1"/>
+        <PackageReference Include="Testcontainers.PostgreSql" Version="4.11.0"/>
         <PackageReference Include="xunit" Version="2.5.3"/>
         <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3"/>
     </ItemGroup>
@@ -28,5 +31,10 @@
         <ProjectReference Include="..\LinkTracker.Bot\LinkTracker.Bot.csproj"/>
         <ProjectReference Include="..\LinkTracker.Scrapper\LinkTracker.Scrapper.csproj"/>
     </ItemGroup>
-
+    <ItemGroup>
+        <None Include="..\..\migrations\001-initial-schema.sql">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+            <Link>migrations\001-initial-schema.sql</Link>
+        </None>
+    </ItemGroup>
 </Project>

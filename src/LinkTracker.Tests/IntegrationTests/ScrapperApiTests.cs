@@ -12,6 +12,7 @@ using NSubstitute;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
+[Trait("Category", "Integration")]
 public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
 {
     private readonly HttpClient _client;
@@ -35,7 +36,6 @@ public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
         _client = _customFactory.CreateClient();
     }
 
-    [Trait("Category", "Integration")]
     private HttpRequestMessage CreateRequest(HttpMethod method, string path, long chatId, object? body = null)
     {
         var request = new HttpRequestMessage(method, path);
@@ -48,7 +48,6 @@ public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
         return request;
     }
 
-    [Trait("Category", "Integration")]
     [Fact]
     public async Task AddLink_ShouldSaveToDatabase()
     {
@@ -66,7 +65,6 @@ public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
         Assert.Contains(uniqueLink, content);
     }
 
-    [Trait("Category", "Integration")]
     [Fact]
     public async Task RemoveLink_ShouldBeAbsentFromDatabase()
     {
@@ -85,7 +83,6 @@ public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
         Assert.DoesNotContain(uniqueLink, content);
     }
 
-    [Trait("Category", "Integration")]
     [Fact]
     public async Task AddDuplicateLink_ShouldReturnError()
     {
@@ -100,7 +97,6 @@ public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
         Assert.NotEqual(HttpStatusCode.OK, duplicateResponse.StatusCode);
     }
 
-    [Trait("Category", "Integration")]
     [Fact]
     public async Task Migrations_ShouldApplySuccessfullyOnStartup()
     {

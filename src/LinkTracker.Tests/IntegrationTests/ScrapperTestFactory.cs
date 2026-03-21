@@ -18,7 +18,7 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
     {
         await _dbContainer.StartAsync();
 
-        var migrationFilePath = Path.Combine(Directory.GetCurrentDirectory(), "migrations", "001-initial-schema.sql");
+        var migrationFilePath = Path.Combine(AppContext.BaseDirectory, "migrations", "001-initial-schema.sql");
 
         if (File.Exists(migrationFilePath))
         {
@@ -28,7 +28,7 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
         }
         else
         {
-            throw new FileNotFoundException("Файл миграции не найден!");
+            throw new FileNotFoundException($"Файл миграции не найден по пути: {migrationFilePath}");
         }
     }
 

@@ -9,9 +9,9 @@ using Microsoft.Extensions.Hosting;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
+[Trait("Category", "Integration")]
 public class ConfigurationTests
 {
-    [Trait("Category", "Integration")]
     [Theory]
     [InlineData("SQL", typeof(SqlLinkRepository))]
     [InlineData("ORM", typeof(OrmLinkRepository))]

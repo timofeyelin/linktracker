@@ -1,16 +1,13 @@
 image: mcr.microsoft.com/dotnet/sdk:9.0
 
-variables:
-  DOCKER_HOST: tcp://docker:2375
-  DOCKER_TLS_CERTDIR: ""
-  DOCKER_DRIVER: overlay2
-  TESTCONTAINERS_HOST_OVERRIDE: "docker"
-  TESTCONTAINERS_RYUK_DISABLED: "true"
-
 stages:
   - build
   - validate
   - test
+
+variables:
+  GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-dotnet-2025/lecture-materials/dependency_proxy/containers
+
 
 build:
   stage: build
@@ -30,10 +27,6 @@ linter:
 
 module_test:
   stage: test
-  services:
-    - name: docker:24.0.5-dind
-      alias: docker
-      command: ["--tls=false", "--host=tcp://0.0.0.0:2375"]
   needs:
     - job: build
   rules:
@@ -41,16 +34,32 @@ module_test:
       when: always
       allow_failure: false
     - when: never
-  before_script:
-    - apt-get update -qq && apt-get install -y -qq curl > /dev/null
-    - |
-      for i in $(seq 1 45); do
-        if curl -sf http://docker:2375/_ping > /dev/null 2>&1; then
-          echo "Docker is ready!"
-          break
-        fi
-        echo "Attempt $i/45 - Docker not ready yet..."
-        sleep 2
-      done
   script:
     - dotnet test
+
+integration_test:
+  image: docker 
+  stage: test
+  needs: 
+    - job: module_test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "master"
+      when: always
+      allow_failure: false
+    - when: never
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_TLS_VERIFY: 1
+    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+  tags:
+    - dind
+  services:
+    - name: docker:29.0.1-dind
+      alias: docker
+  before_script:
+    - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
+  script:
+    - echo "Running tests..."
+
+  

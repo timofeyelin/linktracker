@@ -54,7 +54,7 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult<TrackedLink?>(null);
     }
 
-    public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
+    public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, int limit, int offset, CancellationToken cancellationToken)
     {
         var userLinks = _links.Values
             .Where(l => l.TgChatId == tgChatId)
@@ -70,7 +70,7 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult(_links.ContainsKey(key));
     }
 
-    public Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken)
+    public Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         var allLinks = _links.Values.Select(Clone).ToList();
         return Task.FromResult(allLinks);

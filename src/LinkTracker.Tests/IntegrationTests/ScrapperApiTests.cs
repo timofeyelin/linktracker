@@ -14,8 +14,8 @@ namespace LinkTracker.Tests.IntegrationTests;
 
 public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
 {
-    private readonly HttpClient _client;
     private readonly WebApplicationFactory<ScrapperApiMarker> _customFactory;
+    private readonly HttpClient _client;
     private readonly ScrapperTestFactory _factory;
 
     public ScrapperApiTests(ScrapperTestFactory factory)
@@ -105,8 +105,7 @@ public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
 
-        var tableExists = await connection.ExecuteScalarAsync<bool>(
-            "SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'links');");
+        var tableExists = await connection.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'links');");
 
         Assert.True(tableExists);
     }

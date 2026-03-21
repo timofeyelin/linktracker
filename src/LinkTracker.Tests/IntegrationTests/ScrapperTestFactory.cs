@@ -3,6 +3,7 @@ using LinkTracker.Scrapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -10,12 +11,7 @@ namespace LinkTracker.Tests.IntegrationTests;
 
 public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder()
-        .WithImage("postgres:15-alpine")
-        .WithDatabase("scrapper_test")
-        .WithUsername("postgres")
-        .WithPassword("postgres")
-        .Build();
+    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder().WithImage("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
 
     private string _accessType = "ORM";
 
@@ -51,8 +47,18 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((context, config) =>
+            {
+                config.AddInMemoryCollection(new Dictionary<string, string?> { { "ConnectionStrings:DefaultConnection", _dbContainer.GetConnectionString() }, { "access-type", _accessType } });
+            }
+        );
+
+        builder.ConfigureServices(services =>
         {
-            config.AddInMemoryCollection(new Dictionary<string, string?> { { "ConnectionStrings:DefaultConnection", _dbContainer.GetConnectionString() }, { "access-type", _accessType } });
+            var quartzDescriptors = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();
+            foreach (var descriptor in quartzDescriptors)
+            {
+                services.Remove(descriptor);
+            }
         });
     }
 }

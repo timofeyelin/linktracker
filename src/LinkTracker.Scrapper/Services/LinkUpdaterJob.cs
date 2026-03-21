@@ -18,41 +18,54 @@ public class LinkUpdaterJob(
     {
         var ct = context.CancellationToken;
 
-        var allLinks = await linkService.GetAllLinksAsync(ct);
+        var limit = 50;
+        var offset = 0;
 
-        var groupedLinks = allLinks.GroupBy(link => link.Url).ToList();
-
-        foreach (var group in groupedLinks)
+        while (!ct.IsCancellationRequested)
         {
-            var representativeLink = group.First();
+            var allLinks = await linkService.GetAllLinksAsync(limit, offset, ct);
 
-            var chatIds = group.Select(x => x.TgChatId).Distinct().ToArray();
-
-            try
+            if (allLinks.Count == 0)
             {
-                var uri = new Uri(representativeLink.Url);
+                break;
+            }
 
-                var (hasUpdate, description, newDate) = uri.Host switch
+            var groupedLinks = allLinks.GroupBy(link => link.Url).ToList();
+
+            foreach (var group in groupedLinks)
+            {
+                var representativeLink = group.First();
+
+                var chatIds = group.Select(x => x.TgChatId).Distinct().ToArray();
+
+                try
                 {
-                    "github.com" => await CheckGithubUpdateAsync(representativeLink, ct),
-                    "stackoverflow.com" => await CheckStackOverflowUpdateAsync(representativeLink, ct),
-                    _ => (false, null, null)
-                };
+                    var uri = new Uri(representativeLink.Url);
 
-                if (hasUpdate && description != null && newDate != null)
-                {
-                    await botClient.SendUpdateAsync(new LinkUpdate { Id = representativeLink.Id, Url = representativeLink.Url, Description = description, TgChatIds = chatIds }, ct);
-
-                    foreach (var trackedLink in group)
+                    var (hasUpdate, description, newDate) = uri.Host switch
                     {
-                        await linkService.UpdateLinkLastUpdatedAsync(trackedLink.Id, newDate.Value, ct);
+                        "github.com" => await CheckGithubUpdateAsync(representativeLink, ct),
+                        "stackoverflow.com" => await CheckStackOverflowUpdateAsync(representativeLink, ct),
+                        _ => (false, null, null)
+                    };
+
+                    if (hasUpdate && description != null && newDate != null)
+                    {
+                        await botClient.SendUpdateAsync(new LinkUpdate { Id = representativeLink.Id, Url = representativeLink.Url, Description = description, TgChatIds = chatIds }, ct);
+
+                        foreach (var trackedLink in group)
+                        {
+                            await linkService.UpdateLinkLastUpdatedAsync(trackedLink.Id, newDate.Value, ct);
+                        }
                     }
                 }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "Ошибка при проверке ссылки {Url}", representativeLink.Url);
+                }
             }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Ошибка при проверке ссылки {Url}", representativeLink.Url);
-            }
+
+            offset += limit;
         }
     }
 

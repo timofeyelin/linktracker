@@ -1,4 +1,4 @@
-﻿using Dapper;
+﻿﻿using Dapper;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.Exceptions;
@@ -110,7 +110,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         return await connection.QuerySingleOrDefaultAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId, Url = url }, cancellationToken: cancellationToken));
     }
 
-    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId,int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
                            SELECT 
@@ -122,11 +122,13 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                                l.created_at 
                            FROM links l
                            JOIN subscriptions s ON l.id = s.link_id
-                           WHERE s.chat_id = @ChatId;
+                           WHERE s.chat_id = @ChatId
+                           ORDER BY l.id
+                           LIMIT @Limit OFFSET @Offset;
                            """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
-        var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId }, cancellationToken: cancellationToken));
+        var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId, Limit = limit, Offset = offset }, cancellationToken: cancellationToken));
 
         return links.ToList();
     }
@@ -146,14 +148,16 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         ;
     }
 
-    public async Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset,CancellationToken cancellationToken)
     {
         const string sql = """
                            SELECT id, url, source, 
                                   last_checked_at, 
                                   last_observed_update_at, 
                                   created_at
-                           FROM links;
+                           FROM links
+                           ORDER BY id
+                           LIMIT @Limit OFFSET @Offset;
                            """;
 
         await using var connection = new NpgsqlConnection(_connectionString);

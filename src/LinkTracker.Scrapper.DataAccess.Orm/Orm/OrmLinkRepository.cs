@@ -31,7 +31,12 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
             throw new LinkAlreadyTrackedException($"Вы уже отслеживаете ссылку {url}");
         }
 
-        var subscription = new SubscriptionEntity { ChatId = tgChatId, Link = link, Filters = filters };
+        var subscription = new SubscriptionEntity
+        {
+            ChatId = tgChatId,
+            Link = link,
+            Filters = filters,
+        };
         dbContext.Subscriptions.Add(subscription);
 
         if (tags.Count != 0)
@@ -51,7 +56,12 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
                 }
 
                 subscription.SubscriptionTags.Add(
-                    new SubscriptionTagEntity { ChatId = tgChatId, Tag = tagEntity, Subscription = subscription }
+                    new SubscriptionTagEntity
+                    {
+                        ChatId = tgChatId,
+                        Tag = tagEntity,
+                        Subscription = subscription,
+                    }
                 );
             }
         }
@@ -65,7 +75,7 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
             Url = link.Url,
             Tags = tags,
             Filters = filters,
-            LastUpdatedAt = link.LastObservedUpdateAt
+            LastUpdatedAt = link.LastObservedUpdateAt,
         };
     }
 
@@ -78,7 +88,12 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
             return null;
         }
 
-        var trackedLink = new TrackedLink { Id = subscription.Link.Id, Url = subscription.Link.Url, LastUpdatedAt = subscription.Link.LastObservedUpdateAt };
+        var trackedLink = new TrackedLink
+        {
+            Id = subscription.Link.Id,
+            Url = subscription.Link.Url,
+            LastUpdatedAt = subscription.Link.LastObservedUpdateAt,
+        };
 
         dbContext.Subscriptions.Remove(subscription);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -86,18 +101,21 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         return trackedLink;
     }
 
-    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, int limit, int offset, CancellationToken cancellationToken)
     {
         return await dbContext
             .Subscriptions.Include(s => s.Link)
             .Where(s => s.ChatId == tgChatId)
+            .OrderBy(s => s.Link.Id)
+            .Skip(offset)
+            .Take(limit)
             .Select(s => new TrackedLink
             {
                 Id = s.Link.Id,
                 TgChatId = s.ChatId,
                 Url = s.Link.Url,
                 Filters = s.Filters,
-                LastUpdatedAt = s.Link.LastObservedUpdateAt
+                LastUpdatedAt = s.Link.LastObservedUpdateAt,
             })
             .ToListAsync(cancellationToken);
     }
@@ -107,10 +125,18 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         return await dbContext.Subscriptions.AnyAsync(s => s.ChatId == tgChatId && s.Link.Url == url, cancellationToken);
     }
 
-    public async Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         return await dbContext
-            .Links.Select(l => new TrackedLink { Id = l.Id, Url = l.Url, LastUpdatedAt = l.LastObservedUpdateAt })
+            .Links.OrderBy(l => l.Id)
+            .Skip(offset)
+            .Take(limit)
+            .Select(l => new TrackedLink
+            {
+                Id = l.Id,
+                Url = l.Url,
+                LastUpdatedAt = l.LastObservedUpdateAt,
+            })
             .ToListAsync(cancellationToken);
     }
 

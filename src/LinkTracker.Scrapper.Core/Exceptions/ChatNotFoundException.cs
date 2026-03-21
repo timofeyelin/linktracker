@@ -1,12 +1,6 @@
 ﻿namespace LinkTracker.Scrapper.Core.Exceptions;
 
-public class ChatNotFoundException : Exception
+public class ChatNotFoundException(long chatId) : Exception($"Чат с ID {chatId} не зарегистрирован в системе.")
 {
-    public ChatNotFoundException(long chatId)
-        : base($"Чат с ID {chatId} не зарегистрирован в системе.")
-    {
-        ChatId = chatId;
-    }
-
-    public long ChatId { get; }
+    public long ChatId { get; } = chatId;
 }

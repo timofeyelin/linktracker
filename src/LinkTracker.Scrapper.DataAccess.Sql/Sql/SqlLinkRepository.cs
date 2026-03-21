@@ -1,4 +1,4 @@
-﻿﻿using Dapper;
+﻿using Dapper;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.Exceptions;
@@ -110,7 +110,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         return await connection.QuerySingleOrDefaultAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId, Url = url }, cancellationToken: cancellationToken));
     }
 
-    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId,int limit, int offset, CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
                            SELECT 
@@ -148,7 +148,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         ;
     }
 
-    public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset,CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
                            SELECT id, url, source, 

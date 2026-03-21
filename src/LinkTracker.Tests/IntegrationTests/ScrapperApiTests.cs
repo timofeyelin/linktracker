@@ -14,8 +14,8 @@ namespace LinkTracker.Tests.IntegrationTests;
 
 public class ScrapperApiTests : IClassFixture<ScrapperTestFactory>
 {
-    private readonly WebApplicationFactory<ScrapperApiMarker> _customFactory;
     private readonly HttpClient _client;
+    private readonly WebApplicationFactory<ScrapperApiMarker> _customFactory;
     private readonly ScrapperTestFactory _factory;
 
     public ScrapperApiTests(ScrapperTestFactory factory)

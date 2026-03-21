@@ -45,8 +45,7 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration(
-            (context, config) =>
+        builder.ConfigureAppConfiguration((context, config) =>
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?> { { "ConnectionStrings:DefaultConnection", _dbContainer.GetConnectionString() }, { "access-type", _accessType } });
             }

@@ -1,12 +1,12 @@
 image: mcr.microsoft.com/dotnet/sdk:9.0
 
+variables:
+  GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-dotnet-2025/lecture-materials/dependency_proxy/containers
+
 stages:
   - build
   - validate
   - test
-
-variables:
-  GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-dotnet-2025/lecture-materials/dependency_proxy/containers
 
 build:
   stage: build
@@ -59,6 +59,7 @@ integration_test:
     - name: docker:29.0.1-dind
       alias: docker
   before_script:
+    - apt-get update -qq && apt-get install -y -qq docker.io
     - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
     - sleep 15
   script:

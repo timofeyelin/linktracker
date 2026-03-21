@@ -11,8 +11,7 @@ namespace LinkTracker.Tests.IntegrationTests;
 
 public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder().WithImage("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
-
+    private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
     private string _accessType = "ORM";
 
     public async Task InitializeAsync()
@@ -46,7 +45,8 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureAppConfiguration((context, config) =>
+        builder.ConfigureAppConfiguration(
+            (context, config) =>
             {
                 config.AddInMemoryCollection(new Dictionary<string, string?> { { "ConnectionStrings:DefaultConnection", _dbContainer.GetConnectionString() }, { "access-type", _accessType } });
             }

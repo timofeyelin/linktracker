@@ -21,7 +21,7 @@ public class ConfigurationTests
         using var factory = baseFactory.WithWebHostBuilder(builder =>
         {
             builder.UseSetting("access-type", accessType);
-
+            builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=localhost;Database=fake");
             builder.ConfigureTestServices(services =>
             {
                 var hostedServices = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();

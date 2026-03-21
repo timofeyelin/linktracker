@@ -51,7 +51,6 @@ integration_test:
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_TLS_VERIFY: 1
     DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
-    DOCKER_API_VERSION: "1.43"
     TESTCONTAINERS_RYUK_DISABLED: "true"
   tags:
     - dind

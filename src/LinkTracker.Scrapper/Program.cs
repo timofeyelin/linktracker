@@ -1,14 +1,39 @@
 using System.Net;
+using Dapper;
 using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Configuration;
 using LinkTracker.Scrapper.Filters;
 using LinkTracker.Scrapper.Repositories;
+using LinkTracker.Scrapper.Repositories.Sql;
 using LinkTracker.Scrapper.Services;
 using Microsoft.Extensions.Options;
 using Quartz;
 
 var builder = WebApplication.CreateBuilder(args);
+
+DefaultTypeMap.MatchNamesWithUnderscores = true;
+
+
+var accessType = builder.Configuration["access-type"] ?? "SQL";
+
+if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
+{
+
+    builder.Services.AddScoped<ILinkRepository, SqlLinkRepository>();
+    
+
+    // builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
+}
+else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
+{
+    
+}
+else
+{
+    throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
+}
+
 var githubToken = builder.Configuration["GithubOptions:Token"];
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
 builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));

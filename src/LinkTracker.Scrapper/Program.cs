@@ -4,7 +4,6 @@ using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Configuration;
 using LinkTracker.Scrapper.Filters;
-using LinkTracker.Scrapper.Repositories;
 using LinkTracker.Scrapper.Repositories.Sql;
 using LinkTracker.Scrapper.Services;
 using Microsoft.Extensions.Options;
@@ -14,21 +13,15 @@ var builder = WebApplication.CreateBuilder(args);
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
 
-
 var accessType = builder.Configuration["access-type"] ?? "SQL";
 
 if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
 {
-
     builder.Services.AddScoped<ILinkRepository, SqlLinkRepository>();
-    
 
-    // builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
+    builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
 }
-else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
-{
-    
-}
+else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase)) { }
 else
 {
     throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
@@ -50,30 +43,34 @@ builder.Services.AddQuartz(q =>
     q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger").WithSimpleSchedule(x => x.WithInterval(interval).RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
-builder.Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
-{
-    var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
-
-    client.BaseAddress = new Uri("https://api.github.com");
-    client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
-
-    if (!string.IsNullOrWhiteSpace(githubOptions.Token))
+builder.Services.AddHttpClient<IGithubClient, GithubClient>(
+    (sp, client) =>
     {
-        client.DefaultRequestHeaders.Add("Authorization", $"Bearer {githubOptions.Token}");
+        var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
+
+        client.BaseAddress = new Uri("https://api.github.com");
+        client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
+
+        if (!string.IsNullOrWhiteSpace(githubOptions.Token))
+        {
+            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {githubOptions.Token}");
+        }
     }
-});
+);
 
-builder.Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
-{
-    var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
-
-    if (string.IsNullOrWhiteSpace(botOptions.BaseAddress))
+builder.Services.AddHttpClient<IBotClient, BotClient>(
+    (sp, client) =>
     {
-        throw new InvalidOperationException("Bot URL не настроен");
-    }
+        var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
 
-    client.BaseAddress = new Uri(botOptions.BaseAddress);
-});
+        if (string.IsNullOrWhiteSpace(botOptions.BaseAddress))
+        {
+            throw new InvalidOperationException("Bot URL не настроен");
+        }
+
+        client.BaseAddress = new Uri(botOptions.BaseAddress);
+    }
+);
 builder
     .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>(client =>
     {
@@ -83,8 +80,6 @@ builder
     })
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate });
 
-builder.Services.AddSingleton<ITgChatRepository, InMemoryTgChatRepository>();
-builder.Services.AddSingleton<ILinkRepository, InMemoryLinkRepository>();
 builder.Services.AddScoped<ITgChatService, TgChatService>();
 builder.Services.AddScoped<ILinkService, LinkService>();
 builder.Services.AddControllers(options =>
@@ -98,6 +93,4 @@ app.MapControllers();
 
 app.Run();
 
-public class ScrapperApiMarker
-{
-}
+public class ScrapperApiMarker { }

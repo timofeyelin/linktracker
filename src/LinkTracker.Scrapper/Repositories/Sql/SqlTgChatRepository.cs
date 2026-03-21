@@ -1,0 +1,54 @@
+﻿using Dapper;
+using LinkTracker.Scrapper.Abstractions;
+using Npgsql;
+
+namespace LinkTracker.Scrapper.Repositories.Sql;
+
+public class SqlTgChatRepository(IConfiguration configuration):ITgChatRepository
+{
+    private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string is missing");
+    public async Task<bool> AddAsync(long chatId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+                           INSERT INTO tg_chats (chat_id) 
+                           VALUES (@ChatId)
+                           ON CONFLICT (chat_id) DO NOTHING;
+                           """;
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        var rowsAffected = await connection.ExecuteAsync(
+            new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
+        );
+        
+        return rowsAffected > 0;
+    }
+
+    public async Task<bool> RemoveAsync(long chatId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+                           DELETE FROM tg_chats 
+                           WHERE chat_id = @ChatId;
+                           """;
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        var rowsAffected = await connection.ExecuteAsync(
+            new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
+        );
+
+        return rowsAffected > 0;
+    }
+
+    public async Task<bool> ExistsAsync(long chatId, CancellationToken cancellationToken)
+    {
+        const string sql = """
+                           SELECT EXISTS (
+                               SELECT 1 FROM tg_chats WHERE chat_id = @ChatId
+                           );
+                           """;
+
+        await using var connection = new NpgsqlConnection(_connectionString);
+        return await connection.ExecuteScalarAsync<bool>(
+            new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
+        );
+    }
+}

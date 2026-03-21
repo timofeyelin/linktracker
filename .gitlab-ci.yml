@@ -1,13 +1,12 @@
 image: mcr.microsoft.com/dotnet/sdk:9.0
 
+variables:
+  GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-dotnet-2025/lecture-materials/dependency_proxy/containers
+
 stages:
   - build
   - validate
   - test
-
-variables:
-  GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-dotnet-2025/lecture-materials/dependency_proxy/containers
-
 
 build:
   stage: build
@@ -35,31 +34,30 @@ module_test:
       allow_failure: false
     - when: never
   script:
-    - dotnet test
+    - dotnet test --filter "Category!=Integration"
 
 integration_test:
-  image: docker 
   stage: test
   needs: 
-    - job: module_test
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "master"
-      when: always
-      allow_failure: false
-    - when: never
+    - job: build
+  tags:
+    - dind
+  services:
+    - name: docker:24.0.5-dind
+      alias: docker
   variables:
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_TLS_VERIFY: 1
     DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
-  tags:
-    - dind
-  services:
-    - name: docker:29.0.1-dind
-      alias: docker
-  before_script:
-    - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
+    TESTCONTAINERS_RYUK_DISABLED: "true"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "master"
+      when: always
+      allow_failure: false
+    - when: never
   script:
-    - echo "Running tests..."
-
-  
+    - export DOCKER_HOST="tcp://docker:2376"
+    - export DOCKER_TLS_VERIFY="1"
+    - export DOCKER_CERT_PATH="/certs/client"
+    - dotnet test --filter "Category=Integration"

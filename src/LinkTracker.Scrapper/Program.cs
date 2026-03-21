@@ -4,24 +4,36 @@ using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Configuration;
 using LinkTracker.Scrapper.Filters;
+using LinkTracker.Scrapper.Repositories.Orm;
 using LinkTracker.Scrapper.Repositories.Sql;
 using LinkTracker.Scrapper.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Quartz;
 
 var builder = WebApplication.CreateBuilder(args);
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
-
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+    options.UseNpgsql(connectionString)
+        .UseSnakeCaseNamingConvention();
+});
 var accessType = builder.Configuration["access-type"] ?? "SQL";
 
 if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.AddScoped<ILinkRepository, SqlLinkRepository>();
-
     builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
+    builder.Services.AddScoped<ITagRepository, SqlTagRepository>();
 }
-else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase)) { }
+else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.AddScoped<ITgChatRepository, OrmTgChatRepository>();
+    builder.Services.AddScoped<ILinkRepository, OrmLinkRepository>();
+    builder.Services.AddScoped<ITagRepository, OrmTagRepository>();
+}
 else
 {
     throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
@@ -43,8 +55,7 @@ builder.Services.AddQuartz(q =>
     q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger").WithSimpleSchedule(x => x.WithInterval(interval).RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
-builder.Services.AddHttpClient<IGithubClient, GithubClient>(
-    (sp, client) =>
+builder.Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
     {
         var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
 
@@ -58,8 +69,7 @@ builder.Services.AddHttpClient<IGithubClient, GithubClient>(
     }
 );
 
-builder.Services.AddHttpClient<IBotClient, BotClient>(
-    (sp, client) =>
+builder.Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
     {
         var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
 
@@ -93,4 +103,6 @@ app.MapControllers();
 
 app.Run();
 
-public class ScrapperApiMarker { }
+public class ScrapperApiMarker
+{
+}

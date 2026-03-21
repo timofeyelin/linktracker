@@ -4,9 +4,10 @@ using Npgsql;
 
 namespace LinkTracker.Scrapper.Repositories.Sql;
 
-public class SqlTgChatRepository(IConfiguration configuration):ITgChatRepository
+public class SqlTgChatRepository(IConfiguration configuration) : ITgChatRepository
 {
     private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string is missing");
+
     public async Task<bool> AddAsync(long chatId, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -19,7 +20,7 @@ public class SqlTgChatRepository(IConfiguration configuration):ITgChatRepository
         var rowsAffected = await connection.ExecuteAsync(
             new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
         );
-        
+
         return rowsAffected > 0;
     }
 

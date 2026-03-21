@@ -5,10 +5,11 @@ using Npgsql;
 
 namespace LinkTracker.Scrapper.Repositories.Sql;
 
-public class SqlTagRepository(IConfiguration configuration):ITagRepository
+public class SqlTagRepository(IConfiguration configuration) : ITagRepository
 {
-    private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") 
+    private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection")
                                                 ?? throw new InvalidOperationException("Connection string is missing");
+
     public async Task<List<string>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -61,7 +62,7 @@ public class SqlTagRepository(IConfiguration configuration):ITagRepository
                            """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
-        
+
         try
         {
             await connection.ExecuteAsync(

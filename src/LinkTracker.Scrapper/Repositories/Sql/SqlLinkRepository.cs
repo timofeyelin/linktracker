@@ -26,27 +26,22 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         try
         {
             const string linkSql = """
-                INSERT INTO links (url, source)
-                VALUES (@Url, @Source)
-                ON CONFLICT (url) DO UPDATE SET url = EXCLUDED.url
-                RETURNING id, url, source, last_checked_at, last_observed_update_at, created_at;
-                """;
+                                   INSERT INTO links (url, source)
+                                   VALUES (@Url, @Source)
+                                   ON CONFLICT (url) DO UPDATE SET url = EXCLUDED.url
+                                   RETURNING id, url, source, last_checked_at, last_observed_update_at, created_at;
+                                   """;
             var link = await connection.QuerySingleAsync<TrackedLink>(new CommandDefinition(linkSql, new { Url = url, Source = source }, transaction, cancellationToken: cancellationToken));
 
             const string subSql = """
-                INSERT INTO subscriptions (chat_id, link_id, filters)
-                VALUES (@ChatId, @LinkId, @Filters)
-                RETURNING id;
-                """;
+                                  INSERT INTO subscriptions (chat_id, link_id, filters)
+                                  VALUES (@ChatId, @LinkId, @Filters)
+                                  RETURNING id;
+                                  """;
             var subId = await connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(
                     subSql,
-                    new
-                    {
-                        ChatId = tgChatId,
-                        LinkId = link.Id,
-                        Filters = filters.ToArray(),
-                    },
+                    new { ChatId = tgChatId, LinkId = link.Id, Filters = filters.ToArray() },
                     transaction,
                     cancellationToken: cancellationToken
                 )
@@ -55,27 +50,22 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
             if (tags.Any())
             {
                 const string insertTagsSql = """
-                    INSERT INTO tags (chat_id, name)
-                    SELECT @ChatId, unnest(@Tags::text[])
-                    ON CONFLICT (chat_id, lower(name)) DO NOTHING; 
-                    """;
+                                             INSERT INTO tags (chat_id, name)
+                                             SELECT @ChatId, unnest(@Tags::text[])
+                                             ON CONFLICT (chat_id, lower(name)) DO NOTHING; 
+                                             """;
                 await connection.ExecuteAsync(new CommandDefinition(insertTagsSql, new { ChatId = tgChatId, Tags = tags.ToArray() }, transaction, cancellationToken: cancellationToken));
 
                 const string linkTagsSql = """
-                    INSERT INTO subscription_tags (subscription_id, tag_id, chat_id)
-                    SELECT @SubId, t.id, @ChatId
-                    FROM tags t
-                    WHERE t.chat_id = @ChatId AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])));
-                    """;
+                                           INSERT INTO subscription_tags (subscription_id, tag_id, chat_id)
+                                           SELECT @SubId, t.id, @ChatId
+                                           FROM tags t
+                                           WHERE t.chat_id = @ChatId AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])));
+                                           """;
                 await connection.ExecuteAsync(
                     new CommandDefinition(
                         linkTagsSql,
-                        new
-                        {
-                            SubId = subId,
-                            ChatId = tgChatId,
-                            Tags = tags.ToArray(),
-                        },
+                        new { SubId = subId, ChatId = tgChatId, Tags = tags.ToArray() },
                         transaction,
                         cancellationToken: cancellationToken
                     )
@@ -101,18 +91,18 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
     public async Task<TrackedLink?> RemoveAsync(long tgChatId, string url, CancellationToken cancellationToken)
     {
         var sql = """
-            WITH deleted_sub AS (
-                DELETE FROM subscriptions
-                WHERE chat_id = @ChatId AND link_id = (SELECT id FROM links WHERE url = @Url)
-                RETURNING link_id
-            )
-            SELECT l.id, l.url, l.source, 
-                   l.last_checked_at, 
-                   l.last_observed_update_at, 
-                   l.created_at
-            FROM links l
-            JOIN deleted_sub d ON l.id = d.link_id;
-            """;
+                  WITH deleted_sub AS (
+                      DELETE FROM subscriptions
+                      WHERE chat_id = @ChatId AND link_id = (SELECT id FROM links WHERE url = @Url)
+                      RETURNING link_id
+                  )
+                  SELECT l.id, l.url, l.source, 
+                         l.last_checked_at, 
+                         l.last_observed_update_at, 
+                         l.created_at
+                  FROM links l
+                  JOIN deleted_sub d ON l.id = d.link_id;
+                  """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
 
@@ -122,17 +112,17 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
     public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT 
-                l.id, 
-                l.url, 
-                l.source, 
-                l.last_checked_at, 
-                l.last_observed_update_at,
-                l.created_at 
-            FROM links l
-            JOIN subscriptions s ON l.id = s.link_id
-            WHERE s.chat_id = @ChatId;
-            """;
+                           SELECT 
+                               l.id, 
+                               l.url, 
+                               l.source, 
+                               l.last_checked_at, 
+                               l.last_observed_update_at,
+                               l.created_at 
+                           FROM links l
+                           JOIN subscriptions s ON l.id = s.link_id
+                           WHERE s.chat_id = @ChatId;
+                           """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
         var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId }, cancellationToken: cancellationToken));
@@ -143,12 +133,12 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
     public async Task<bool> ExistsAsync(long tgChatId, string url, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT EXISTS (
-                SELECT 1 FROM subscriptions s
-                JOIN links l ON s.link_id = l.id
-                WHERE s.chat_id = @ChatId AND l.url = @Url
-            );
-            """;
+                           SELECT EXISTS (
+                               SELECT 1 FROM subscriptions s
+                               JOIN links l ON s.link_id = l.id
+                               WHERE s.chat_id = @ChatId AND l.url = @Url
+                           );
+                           """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
         return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(sql, new { ChatId = tgChatId, Url = url }, cancellationToken: cancellationToken));
@@ -158,12 +148,12 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
     public async Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT id, url, source, 
-                   last_checked_at, 
-                   last_observed_update_at, 
-                   created_at
-            FROM links;
-            """;
+                           SELECT id, url, source, 
+                                  last_checked_at, 
+                                  last_observed_update_at, 
+                                  created_at
+                           FROM links;
+                           """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
         var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(sql, cancellationToken: cancellationToken));
@@ -173,11 +163,11 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
     public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
         const string sql = """
-            UPDATE links 
-            SET last_observed_update_at = @NewUpdatedAt,
-                last_checked_at = now()
-            WHERE id = @Id;
-            """;
+                           UPDATE links 
+                           SET last_observed_update_at = @NewUpdatedAt,
+                               last_checked_at = now()
+                           WHERE id = @Id;
+                           """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.ExecuteAsync(new CommandDefinition(sql, new { Id = id, NewUpdatedAt = newUpdatedAt }, cancellationToken: cancellationToken));

@@ -58,7 +58,7 @@ integration_test:
     - name: docker:29.0.1-dind
       alias: docker
   before_script:
-    - apt-get update -qq && apt-get install -y -qq docker.io
+    - curl -fsSL https://get.docker.com | sh
     - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
     - sleep 15
   script:

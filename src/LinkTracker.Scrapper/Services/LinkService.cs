@@ -43,14 +43,14 @@ public class LinkService : ILinkService
         return removedLink;
     }
 
-    public async Task<List<TrackedLink>> GetLinksAsync(long tgChatId, CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetLinksAsync(long tgChatId, string[]? tags, CancellationToken cancellationToken)
     {
         if (!await _chatRepository.ExistsAsync(tgChatId, cancellationToken))
         {
             throw new ChatNotFoundException(tgChatId);
         }
-
-        return await _linkRepository.GetAllByChatIdAsync(tgChatId, cancellationToken);
+        
+        return await _linkRepository.GetAllByChatIdAsync(tgChatId, tags, cancellationToken);
     }
 
     public async Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken)

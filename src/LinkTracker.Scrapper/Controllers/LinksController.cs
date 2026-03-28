@@ -9,12 +9,17 @@ namespace LinkTracker.Scrapper.Controllers;
 public class LinksController(ILinkService linkService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ListLinksResponse>> GetLinks([FromHeader(Name = "Tg-Chat-Id")] long tgChatId, CancellationToken ct)
+    public async Task<ActionResult<ListLinksResponse>> GetLinks([FromHeader(Name = "Tg-Chat-Id")] long tgChatId,
+        [FromQuery] string[]? tags,
+        CancellationToken ct)
     {
-        var links = await linkService.GetLinksAsync(tgChatId, ct);
+        var links = await linkService.GetLinksAsync(tgChatId, tags, ct);
 
-        var response = new ListLinksResponse { Links = links.Select(l => new LinkResponse { Id = l.Id, Url = l.Url, Tags = l.Tags, Filters = l.Filters }).ToList(), Size = links.Count };
-
+        var response = new ListLinksResponse 
+        { 
+            Links = links.Select(l => new LinkResponse { Id = l.Id, Url = l.Url, Tags = l.Tags, Filters = l.Filters }).ToList(), 
+            Size = links.Count 
+        };
         return Ok(response);
     }
 

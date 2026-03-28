@@ -126,7 +126,7 @@ public class TrackCommand(IScrapperClient scrapperClient, ILogger<TrackCommand> 
 
     private async Task<bool> IsLinkAlreadyTracked(long chatId, string url, CancellationToken ct)
     {
-        var linksResponse = await scrapperClient.GetLinksAsync(chatId, ct);
+        var linksResponse = await scrapperClient.GetLinksAsync(chatId,null, ct);
         return linksResponse.Links.Any(l => l.Url == url);
     }
 

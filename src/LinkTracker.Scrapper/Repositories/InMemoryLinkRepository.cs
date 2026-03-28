@@ -54,12 +54,16 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult<TrackedLink?>(null);
     }
 
-    public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
+    public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, string[]? tags, CancellationToken cancellationToken)
     {
-        var userLinks = _links.Values
-            .Where(l => l.TgChatId == tgChatId)
-            .Select(Clone)
-            .ToList();
+        var query = _links.Values.Where(l => l.TgChatId == tgChatId);
+        
+        if (tags is { Length: > 0 })
+        {
+            query = query.Where(l => l.Tags.Intersect(tags, StringComparer.OrdinalIgnoreCase).Any());
+        }
+        
+        var userLinks = query.Select(Clone).ToList();
 
         return Task.FromResult(userLinks);
     }

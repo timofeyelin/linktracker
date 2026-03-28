@@ -75,7 +75,7 @@ public class TrackCommandTests
         var duplicateUrl = "https://github.com/user/repo";
         _stateManagerMock.GetState(_chatId).Returns(UserState.WaitingForTrackUrl);
 
-        _scrapperClientMock.GetLinksAsync(_chatId, Arg.Any<CancellationToken>())
+        _scrapperClientMock.GetLinksAsync(_chatId, null, Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = new List<LinkResponse> { new() { Id = 1, Url = duplicateUrl } }, Size = 1 });
 
         var message = new Message { Chat = new Chat { Id = _chatId }, Text = duplicateUrl };

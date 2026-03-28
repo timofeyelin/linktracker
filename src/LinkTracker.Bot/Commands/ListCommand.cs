@@ -19,30 +19,28 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 
         try
         {
-            var response = await scrapperClient.GetLinksAsync(chatId, cancellationToken);
-            var allLinks = response.Links;
-
-            if (allLinks.Count == 0)
-            {
-                await botClient.SendMessage(chatId, ReplyMessages.ListEmpty, cancellationToken: cancellationToken);
-                return;
-            }
-
             var parts = message.Text?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var targetTag = parts?.Length > 1 ? parts[1] : null;
-
-            if (!string.IsNullOrEmpty(targetTag))
+            
+            string[]? tagsToSearch = string.IsNullOrEmpty(targetTag) ? null : [targetTag];
+            
+            var response = await scrapperClient.GetLinksAsync(chatId, tagsToSearch, cancellationToken);
+            var allLinks = response.Links;
+            
+            if (allLinks.Count == 0)
             {
-                allLinks = allLinks.Where(l => l.Tags.Contains(targetTag, StringComparer.OrdinalIgnoreCase)).ToList();
-
-                if (allLinks.Count == 0)
+                if (targetTag == null)
+                {
+                    await botClient.SendMessage(chatId, ReplyMessages.ListEmpty, cancellationToken: cancellationToken);
+                }
+                else
                 {
                     var text = string.Format(ReplyMessages.ListEmptyForTagTemplate, targetTag);
                     await botClient.SendMessage(chatId, text, cancellationToken: cancellationToken);
-                    return;
                 }
+                return;
             }
-
+            
             var sb = new StringBuilder();
             var headerText = targetTag == null
                 ? ReplyMessages.ListAllLinksHeader

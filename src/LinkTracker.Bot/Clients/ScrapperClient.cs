@@ -17,9 +17,17 @@ public class ScrapperClient(HttpClient httpClient) : IScrapperClient
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task<ListLinksResponse> GetLinksAsync(long tgChatId, CancellationToken cancellationToken = default)
+    public async Task<ListLinksResponse> GetLinksAsync(long tgChatId, string[]? tags = null, CancellationToken cancellationToken = default)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, "/links");
+        var url = "/links";
+        
+        if (tags != null && tags.Length > 0)
+        {
+            var queryString = string.Join("&", tags.Select(t => $"tags={Uri.EscapeDataString(t)}"));
+            url = $"{url}?{queryString}";
+        }
+
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Add("Tg-Chat-Id", tgChatId.ToString());
 
         var response = await httpClient.SendAsync(request, cancellationToken);

@@ -15,11 +15,7 @@ public class LinksController(ILinkService linkService) : ControllerBase
     {
         var links = await linkService.GetLinksAsync(tgChatId, tags, ct);
 
-        var response = new ListLinksResponse 
-        { 
-            Links = links.Select(l => new LinkResponse { Id = l.Id, Url = l.Url, Tags = l.Tags, Filters = l.Filters }).ToList(), 
-            Size = links.Count 
-        };
+        var response = new ListLinksResponse { Links = links.Select(l => new LinkResponse { Id = l.Id, Url = l.Url, Tags = l.Tags, Filters = l.Filters }).ToList(), Size = links.Count };
         return Ok(response);
     }
 

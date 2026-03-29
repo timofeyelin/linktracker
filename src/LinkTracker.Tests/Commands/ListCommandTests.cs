@@ -31,7 +31,7 @@ public class ListCommandTests
     {
         var chatId = 123L;
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list" };
-        
+
         _scrapperClientMock.GetLinksAsync(chatId, Arg.Any<string[]?>(), Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = new List<LinkResponse>() });
 
@@ -51,7 +51,7 @@ public class ListCommandTests
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list" };
 
         var links = new List<LinkResponse> { new() { Url = "https://github.com/test/repo1" }, new() { Url = "https://stackoverflow.com/questions/123" } };
-        
+
         _scrapperClientMock.GetLinksAsync(chatId, Arg.Any<string[]?>(), Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = links });
 
@@ -71,9 +71,9 @@ public class ListCommandTests
     {
         var chatId = 123L;
         var message = new Message { Chat = new Chat { Id = chatId }, Text = "/list work" };
-        
+
         var links = new List<LinkResponse> { new() { Url = "https://github.com/work/project", Tags = new List<string> { "work", "backend" } } };
-        
+
         _scrapperClientMock.GetLinksAsync(chatId, Arg.Is<string[]>(tags => tags != null && tags.Contains("work")), Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = links });
 
@@ -96,7 +96,7 @@ public class ListCommandTests
 
         var chatId = 12345L;
         var activeLinks = new List<LinkResponse> { new() { Url = "https://github.com/user/repo1", Tags = new List<string>() }, new() { Url = "https://stackoverflow.com/questions/123", Tags = new List<string>() } };
-        
+
         scrapperSub.GetLinksAsync(chatId, Arg.Any<string[]?>(), Arg.Any<CancellationToken>())
             .Returns(new ListLinksResponse { Links = activeLinks });
 

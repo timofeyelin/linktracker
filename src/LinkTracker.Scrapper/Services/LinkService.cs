@@ -49,7 +49,7 @@ public class LinkService : ILinkService
         {
             throw new ChatNotFoundException(tgChatId);
         }
-        
+
         return await _linkRepository.GetAllByChatIdAsync(tgChatId, tags, cancellationToken);
     }
 

@@ -10,16 +10,20 @@ public class UpdateHandler : IUpdateHandler
 {
     private readonly Dictionary<string, IBotCommand> _commands;
     private readonly ILogger<UpdateHandler> _logger;
-    private readonly Dictionary<UserState, IBotCommand> _stateCommands;
+    private readonly Dictionary<UserState, IStateHandler> _stateHandlers;
     private readonly IUserStateManager _stateManager;
 
-    public UpdateHandler(IEnumerable<IBotCommand> commands, ILogger<UpdateHandler> logger, IUserStateManager stateManager)
+    public UpdateHandler(
+        IEnumerable<IBotCommand> commands,
+        IEnumerable<IStateHandler> stateHandlers,
+        ILogger<UpdateHandler> logger,
+        IUserStateManager stateManager)
     {
         _logger = logger;
         _stateManager = stateManager;
 
         _commands = new Dictionary<string, IBotCommand>();
-        _stateCommands = new Dictionary<UserState, IBotCommand>();
+        _stateHandlers = new Dictionary<UserState, IStateHandler>();
 
         foreach (var command in commands)
         {
@@ -27,16 +31,13 @@ public class UpdateHandler : IUpdateHandler
             {
                 _logger.LogWarning("Обнаружена дублирующаяся команда: {CommandName}.", command.Command);
             }
+        }
 
-            if (command.HandledStates != null)
+        foreach (var handler in stateHandlers)
+        {
+            if (!_stateHandlers.TryAdd(handler.HandledState, handler))
             {
-                foreach (var state in command.HandledStates)
-                {
-                    if (!_stateCommands.TryAdd(state, command))
-                    {
-                        _logger.LogWarning("Состояние {State} уже обрабатывается другой командой!", state);
-                    }
-                }
+                _logger.LogWarning("Состояние {State} уже обрабатывается другим хендлером!", handler.HandledState);
             }
         }
     }
@@ -53,6 +54,7 @@ public class UpdateHandler : IUpdateHandler
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
 
         var state = _stateManager.GetState(chatId);
+
         var isSkipCommandValid = messageText == "/skip" && state is UserState.WaitingForTrackTags or UserState.WaitingForTrackFilters;
 
         if (messageText.StartsWith('/') && !isSkipCommandValid)
@@ -77,9 +79,9 @@ public class UpdateHandler : IUpdateHandler
             return;
         }
 
-        if (state != UserState.None && _stateCommands.TryGetValue(state, out var stateCommand))
+        if (state != UserState.None && _stateHandlers.TryGetValue(state, out var stateHandler))
         {
-            await stateCommand.ExecuteAsync(botClient, message, cancellationToken);
+            await stateHandler.HandleAsync(botClient, message, cancellationToken);
         }
         else if (state == UserState.None)
         {

@@ -57,12 +57,12 @@ public class InMemoryLinkRepository : ILinkRepository
     public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, string[]? tags, CancellationToken cancellationToken)
     {
         var query = _links.Values.Where(l => l.TgChatId == tgChatId);
-        
+
         if (tags is { Length: > 0 })
         {
             query = query.Where(l => l.Tags.Intersect(tags, StringComparer.OrdinalIgnoreCase).Any());
         }
-        
+
         var userLinks = query.Select(Clone).ToList();
 
         return Task.FromResult(userLinks);

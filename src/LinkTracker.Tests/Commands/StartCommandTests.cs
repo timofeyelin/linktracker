@@ -15,8 +15,8 @@ public class StartCommandTests
 {
     private readonly ITelegramBotClient _botClientMock;
     private readonly StartCommand _command;
-    private readonly IScrapperClient _scrapperClientMock;
     private readonly IServiceScopeFactory _scopeFactoryMock;
+    private readonly IScrapperClient _scrapperClientMock;
 
     public StartCommandTests()
     {
@@ -33,7 +33,7 @@ public class StartCommandTests
 
         serviceProviderMock.GetService(typeof(IScrapperClient)).Returns(_scrapperClientMock);
         serviceProviderMock.GetService(typeof(ILogger<StartCommand>)).Returns(loggerMock);
-        
+
         _command = new StartCommand(loggerMock, _scopeFactoryMock);
     }
 
@@ -43,7 +43,7 @@ public class StartCommandTests
         var message = new Message { Chat = new Chat { Id = 12345 }, From = new User { FirstName = "Tim" }, Text = "/start" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-        
+
         await Task.Delay(50);
 
         await _scrapperClientMock.Received(1).RegisterChatAsync(12345, Arg.Any<CancellationToken>());
@@ -64,7 +64,7 @@ public class StartCommandTests
         var message = new Message { Chat = new Chat { Id = 12345 }, From = new User { FirstName = "Tim" }, Text = "/start" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-        
+
         await Task.Delay(50);
 
         var expectedText = string.Format(ReplyMessages.StartWelcomeTemplate, "Tim");

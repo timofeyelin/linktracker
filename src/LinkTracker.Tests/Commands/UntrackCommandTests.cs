@@ -5,7 +5,6 @@ using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.DTOs;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
@@ -38,6 +37,7 @@ public class UntrackCommandTests
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
         _stateManagerMock.Received(1).SetState(_chatId, UserState.WaitingForUntrackUrl);
+
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>
                 req.ChatId.Identifier == _chatId &&
@@ -46,49 +46,7 @@ public class UntrackCommandTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_ValidUrlProvided_ShouldRemoveLinkAndClearState()
-    {
-        var url = "https://github.com/test/repo";
-        var message = new Message { Chat = new Chat { Id = _chatId }, Text = url };
-
-        await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
-        await _scrapperClientMock.Received(1).RemoveLinkAsync(
-            _chatId,
-            Arg.Is<RemoveLinkRequest>(r => r.Link == url),
-            Arg.Any<CancellationToken>());
-
-        _stateManagerMock.Received(1).ClearState(_chatId);
-
-        await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req =>
-                req.ChatId.Identifier == _chatId &&
-                req.Text.Contains(ReplyMessages.UntrackSuccess)),
-            Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ExecuteAsync_LinkNotFound_ShouldHandleExceptionAndNotifyUser()
-    {
-        var url = "https://github.com/test/not-found-repo";
-        var message = new Message { Chat = new Chat { Id = _chatId }, Text = url };
-
-        _scrapperClientMock.RemoveLinkAsync(_chatId, Arg.Any<RemoveLinkRequest>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new Exception("Link not found"));
-
-        await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
-        _stateManagerMock.Received(1).ClearState(_chatId);
-
-        await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req =>
-                req.ChatId.Identifier == _chatId &&
-                req.Text.Contains(ReplyMessages.UntrackNotFoundOrError)),
-            Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ExecuteAsync_UrlProvidedWithCommand_ShouldRemoveLinkAndClearState()
+    public async Task ExecuteAsync_UrlProvidedWithCommand_ShouldRemoveLink()
     {
         var url = "https://github.com/test/repo";
         var message = new Message { Chat = new Chat { Id = _chatId }, Text = $"/untrack {url}" };
@@ -99,8 +57,6 @@ public class UntrackCommandTests
             _chatId,
             Arg.Is<RemoveLinkRequest>(r => r.Link == url),
             Arg.Any<CancellationToken>());
-
-        _stateManagerMock.Received(1).ClearState(_chatId);
 
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req =>

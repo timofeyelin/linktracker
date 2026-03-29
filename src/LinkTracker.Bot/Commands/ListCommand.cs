@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Constants;
-using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
@@ -11,7 +10,6 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 {
     public string Command => "/list";
     public string Description => "Показать отслеживаемые ссылки";
-    public UserState[] HandledStates => Array.Empty<UserState>();
 
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
@@ -21,12 +19,12 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
         {
             var parts = message.Text?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var targetTag = parts?.Length > 1 ? parts[1] : null;
-            
+
             string[]? tagsToSearch = string.IsNullOrEmpty(targetTag) ? null : [targetTag];
-            
+
             var response = await scrapperClient.GetLinksAsync(chatId, tagsToSearch, cancellationToken);
             var allLinks = response.Links;
-            
+
             if (allLinks.Count == 0)
             {
                 if (targetTag == null)
@@ -38,9 +36,10 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
                     var text = string.Format(ReplyMessages.ListEmptyForTagTemplate, targetTag);
                     await botClient.SendMessage(chatId, text, cancellationToken: cancellationToken);
                 }
+
                 return;
             }
-            
+
             var sb = new StringBuilder();
             var headerText = targetTag == null
                 ? ReplyMessages.ListAllLinksHeader

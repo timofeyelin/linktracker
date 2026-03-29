@@ -1,6 +1,7 @@
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Clients;
 using LinkTracker.Bot.Commands;
+using LinkTracker.Bot.Commands.Handlers;
 using LinkTracker.Bot.Configuration;
 using LinkTracker.Bot.Services;
 using Microsoft.Extensions.Options;
@@ -29,6 +30,10 @@ builder.Services.AddTransient<IBotCommand, ListCommand>();
 builder.Services.AddTransient<IBotCommand, UntrackCommand>();
 builder.Services.AddTransient<IBotCommand, TrackCommand>();
 builder.Services.AddTransient<IBotCommand, CancelCommand>();
+builder.Services.AddTransient<IStateHandler, TrackUrlHandler>();
+builder.Services.AddTransient<IStateHandler, TrackTagsHandler>();
+builder.Services.AddTransient<IStateHandler, TrackFiltersHandler>();
+builder.Services.AddTransient<IStateHandler, UntrackUrlHandler>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
 builder.Services.AddSingleton<ICommandProvider, CommandProvider>();

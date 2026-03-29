@@ -20,7 +20,7 @@ public class ScrapperClient(HttpClient httpClient) : IScrapperClient
     public async Task<ListLinksResponse> GetLinksAsync(long tgChatId, string[]? tags = null, CancellationToken cancellationToken = default)
     {
         var url = "/links";
-        
+
         if (tags != null && tags.Length > 0)
         {
             var queryString = string.Join("&", tags.Select(t => $"tags={Uri.EscapeDataString(t)}"));

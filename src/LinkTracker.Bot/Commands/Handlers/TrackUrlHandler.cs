@@ -8,7 +8,8 @@ namespace LinkTracker.Bot.Commands.Handlers;
 
 public class TrackUrlHandler(
     IScrapperClient scrapperClient,
-    IUserStateManager stateManager) : IStateHandler
+    IUserStateManager stateManager,
+    ILogger<TrackUrlHandler> logger) : IStateHandler
 {
     private readonly string[] _supportedSchemes = [Uri.UriSchemeHttps, Uri.UriSchemeHttp];
 
@@ -21,6 +22,7 @@ public class TrackUrlHandler(
 
         if (!IsUrlValid(url))
         {
+            logger.LogInformation("Пользователь {ChatId} ввел невалидный URL: {Url}", chatId, url);
             await botClient.SendMessage(chatId, ReplyMessages.TrackInvalidUrlFormat, cancellationToken: ct);
             return;
         }
@@ -29,18 +31,23 @@ public class TrackUrlHandler(
         {
             if (await IsLinkAlreadyTracked(chatId, url, ct))
             {
-                await botClient.SendMessage(chatId, ReplyMessages.TrackLinkAlreadyTracked, cancellationToken: ct);
+                logger.LogInformation("Пользователь {ChatId} попытался добавить уже отслеживаемую ссылку: {Url}", chatId, url);
+                
                 stateManager.ClearState(chatId);
+                await botClient.SendMessage(chatId, ReplyMessages.TrackLinkAlreadyTracked, cancellationToken: ct);
                 return;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            await botClient.SendMessage(chatId, ReplyMessages.TrackServerError, cancellationToken: ct);
+            logger.LogWarning(ex, "Ошибка при проверке ссылок для {ChatId}. Скрапер недоступен.", chatId);
+            
             stateManager.ClearState(chatId);
+            await botClient.SendMessage(chatId, ReplyMessages.TrackServerError, cancellationToken: ct);
             return;
         }
 
+        logger.LogInformation("Пользователь {ChatId} прошел валидацию URL. Ожидаем теги.", chatId);
         stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
         await botClient.SendMessage(chatId, ReplyMessages.TrackEnterTags, cancellationToken: ct);
     }

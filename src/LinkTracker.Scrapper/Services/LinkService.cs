@@ -62,4 +62,9 @@ public class LinkService : ILinkService
     {
         await _linkRepository.UpdateLinkLastUpdatedAsync(id, newUpdatedAt, cancellationToken);
     }
+
+    public async Task<bool> CheckLinkExistsAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    {
+        return await _linkRepository.ExistsAsync(tgChatId, url, cancellationToken);
+    }
 }

@@ -9,4 +9,5 @@ public interface ILinkService
     Task<List<TrackedLink>> GetLinksAsync(long tgChatId, string[]? tags, CancellationToken cancellationToken);
     Task<List<TrackedLink>> GetAllLinksAsync(CancellationToken cancellationToken);
     Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken);
+    Task<bool> CheckLinkExistsAsync(long tgChatId, string url, CancellationToken ct);
 }

@@ -62,4 +62,19 @@ public class ScrapperClient(HttpClient httpClient) : IScrapperClient
         var result = await response.Content.ReadFromJsonAsync<LinkResponse>(cancellationToken);
         return result ?? throw new InvalidOperationException("Не удалось десериализовать LinkResponse");
     }
+
+    public async Task<bool> CheckLinkExistsAsync(long tgChatId, string url, CancellationToken cancellationToken = default)
+    {
+        var encodedUrl = Uri.EscapeDataString(url);
+        var requestUrl = $"/links/check?url={encodedUrl}";
+
+        var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+        request.Headers.Add("Tg-Chat-Id", tgChatId.ToString());
+
+        var response = await httpClient.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var result = await response.Content.ReadFromJsonAsync<bool>(cancellationToken);
+        return result;
+    }
 }

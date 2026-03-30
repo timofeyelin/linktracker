@@ -44,4 +44,15 @@ public class LinksController(ILinkService linkService) : ControllerBase
 
         return Ok(response);
     }
+
+    [HttpGet("check")]
+    public async Task<ActionResult<bool>> CheckLinkExists(
+        [FromHeader(Name = "Tg-Chat-Id")] long tgChatId,
+        [FromQuery] string url,
+        CancellationToken ct)
+    {
+        var exists = await linkService.CheckLinkExistsAsync(tgChatId, url, ct);
+
+        return Ok(exists);
+    }
 }

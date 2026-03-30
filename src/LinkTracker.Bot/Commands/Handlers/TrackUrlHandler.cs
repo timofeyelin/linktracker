@@ -32,7 +32,7 @@ public class TrackUrlHandler(
             if (await IsLinkAlreadyTracked(chatId, url, ct))
             {
                 logger.LogInformation("Пользователь {ChatId} попытался добавить уже отслеживаемую ссылку: {Url}", chatId, url);
-                
+
                 stateManager.ClearState(chatId);
                 await botClient.SendMessage(chatId, ReplyMessages.TrackLinkAlreadyTracked, cancellationToken: ct);
                 return;
@@ -41,7 +41,7 @@ public class TrackUrlHandler(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Ошибка при проверке ссылок для {ChatId}. Скрапер недоступен.", chatId);
-            
+
             stateManager.ClearState(chatId);
             await botClient.SendMessage(chatId, ReplyMessages.TrackServerError, cancellationToken: ct);
             return;
@@ -54,8 +54,7 @@ public class TrackUrlHandler(
 
     private async Task<bool> IsLinkAlreadyTracked(long chatId, string url, CancellationToken ct)
     {
-        var linksResponse = await scrapperClient.GetLinksAsync(chatId, null, ct);
-        return linksResponse.Links.Any(l => l.Url == url);
+        return await scrapperClient.CheckLinkExistsAsync(chatId, url, ct);
     }
 
     private bool IsUrlValid(string url)

@@ -54,7 +54,7 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 
             await botClient.SendMessage(chatId, sb.ToString(), cancellationToken: cancellationToken);
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex)
         {
             logger.LogError(ex, "Ошибка при получении списка ссылок для {ChatId}", chatId);
             await botClient.SendMessage(chatId, ReplyMessages.ListError, cancellationToken: cancellationToken);

@@ -12,7 +12,7 @@ public class TgChatController(ITgChatService chatService) : ControllerBase
     {
         await chatService.RegisterChatAsync(id, ct);
 
-        return Ok("Чат зарегистрирован");
+        return Ok();
     }
 
     [HttpDelete("{id}")]
@@ -20,6 +20,6 @@ public class TgChatController(ITgChatService chatService) : ControllerBase
     {
         await chatService.DeleteChatAsync(id, ct);
 
-        return Ok("Чат успешно удалён");
+        return Ok();
     }
 }

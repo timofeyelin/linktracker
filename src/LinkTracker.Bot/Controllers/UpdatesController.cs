@@ -11,20 +11,8 @@ namespace LinkTracker.Bot.Controllers;
 public class UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesController> logger) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> ProcessUpdate([FromBody] LinkUpdate? updateRequest, CancellationToken cancellationToken)
+    public async Task<IActionResult> ProcessUpdate([FromBody] LinkUpdate updateRequest, CancellationToken cancellationToken)
     {
-        if (updateRequest is null)
-        {
-            return BadRequest(new ApiErrorResponse
-            {
-                Description = "Некорректные параметры запроса",
-                Code = "400",
-                ExceptionName = "ArgumentNullException",
-                ExceptionMessage = "Тело запроса не может быть пустым",
-                Stacktrace = []
-            });
-        }
-
         logger.LogInformation("Получено обновление для ссылки {Url}. Отправляем уведомления {Count} пользователям...",
             updateRequest.Url, updateRequest.TgChatIds.Length);
 

@@ -6,9 +6,7 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands.Handlers;
 
-public class TrackTagsHandler(
-    IUserStateManager stateManager,
-    ILogger<TrackTagsHandler> logger) : IStateHandler
+public class TrackTagsHandler(IUserStateManager stateManager, ILogger<TrackTagsHandler> logger) : IStateHandler
 {
     public UserState HandledState => UserState.WaitingForTrackTags;
 
@@ -20,11 +18,7 @@ public class TrackTagsHandler(
         var state = stateManager.GetState<string>(chatId);
         var url = state.Data!;
 
-        var tags = text == "/skip"
-            ? new List<string>()
-            : text.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(t => t.Trim())
-                .ToList();
+        var tags = text == "/skip" ? [] : text.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).ToList();
 
         if (tags.Count == 0)
         {

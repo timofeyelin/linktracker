@@ -54,41 +54,33 @@ public class UpdateHandler : IUpdateHandler
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
 
         var state = _stateManager.GetState(chatId);
-
-        var isSkipCommandValid = messageText == "/skip" && state is UserState.WaitingForTrackTags or UserState.WaitingForTrackFilters;
-
-        if (messageText.StartsWith('/') && !isSkipCommandValid)
+        
+        if (messageText.StartsWith('/'))
         {
             var commandName = messageText.Split(' ')[0];
-
             if (_commands.TryGetValue(commandName, out var command))
             {
                 _stateManager.ClearState(chatId);
                 await command.ExecuteAsync(botClient, message, cancellationToken);
                 return;
             }
-
-            _stateManager.ClearState(chatId);
-            _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, commandName);
-            await botClient.SendMessage(
-                chatId,
-                "Неизвестная команда. Воспользуйтесь /help, чтобы посмотреть список доступных команд.",
-                cancellationToken: cancellationToken
-            );
-
-            return;
         }
-
+        
         if (state != UserState.None && _stateHandlers.TryGetValue(state, out var stateHandler))
         {
             await stateHandler.HandleAsync(botClient, message, cancellationToken);
+            return;
         }
-        else if (state == UserState.None)
+        
+        _stateManager.ClearState(chatId);
+        if (messageText.StartsWith('/'))
         {
-            await botClient.SendMessage(
-                chatId,
-                "Я вас не понимаю. Выберите команду из меню или введите /help.",
-                cancellationToken: cancellationToken);
+            _logger.LogWarning("Пользователь {ChatId} ввел неизвестную команду: {CommandName}", chatId, messageText);
+            await botClient.SendMessage(chatId, "Неизвестная команда. Воспользуйтесь /help.", cancellationToken: cancellationToken);
+        }
+        else
+        {
+            await botClient.SendMessage(chatId, "Я вас не понимаю. Выберите команду из меню или введите /help.", cancellationToken: cancellationToken);
         }
     }
 

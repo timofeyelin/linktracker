@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Json;
 using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.DTO;
 
@@ -6,6 +7,8 @@ namespace LinkTracker.Scrapper.Clients;
 
 public class GithubClient(HttpClient httpClient) : IGithubClient
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
     public async Task<GithubRepositoryResponse?> GetRepositoryAsync(string owner, string repo, CancellationToken cancellationToken = default)
     {
         var url = $"/repos/{owner}/{repo}";
@@ -19,6 +22,6 @@ public class GithubClient(HttpClient httpClient) : IGithubClient
 
         response.EnsureSuccessStatusCode();
 
-        return await response.Content.ReadFromJsonAsync<GithubRepositoryResponse>(cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GithubRepositoryResponse>(JsonOptions, cancellationToken);
     }
 }

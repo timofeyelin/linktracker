@@ -1,41 +1,102 @@
+using System.Net;
+using LinkTracker.Scrapper.Abstractions;
+using LinkTracker.Scrapper.Clients;
+using LinkTracker.Scrapper.Filters;
+using LinkTracker.Scrapper.Options;
+using LinkTracker.Scrapper.Repositories;
+using LinkTracker.Scrapper.Services;
+using Microsoft.Extensions.Options;
+using Quartz;
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
+builder.Services.Configure<StackOverflowOptions>(builder.Configuration.GetSection("StackOverflowOptions"));
+builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));
+builder.Services.Configure<SchedulerOptions>(builder.Configuration.GetSection("Scheduler"));
+builder.Services.AddQuartz(q =>
+{
+    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>();
+    var interval = schedulerOptions?.Interval ?? TimeSpan.FromSeconds(30);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+    var jobKey = new JobKey(nameof(LinkUpdaterJob));
 
+    q.AddJob<LinkUpdaterJob>(opts => opts.WithIdentity(jobKey));
+
+    q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger").WithSimpleSchedule(x => x.WithInterval(interval).RepeatForever()));
+});
+builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
+builder
+    .Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
+        {
+            var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
+
+            if (string.IsNullOrWhiteSpace(githubOptions.BaseAddress))
+            {
+                throw new InvalidOperationException("GitHub URL не настроен в appsettings.json");
+            }
+
+            client.BaseAddress = new Uri(githubOptions.BaseAddress);
+            client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
+
+            if (!string.IsNullOrWhiteSpace(githubOptions.Token))
+            {
+                client.DefaultRequestHeaders.Add("Authorization", $"Bearer {githubOptions.Token}");
+            }
+        }
+    )
+    .AddStandardResilienceHandler();
+
+builder
+    .Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
+        {
+            var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
+
+            if (string.IsNullOrWhiteSpace(botOptions.BaseAddress))
+            {
+                throw new InvalidOperationException("Bot URL не настроен");
+            }
+
+            client.BaseAddress = new Uri(botOptions.BaseAddress);
+        }
+    )
+    .AddStandardResilienceHandler();
+;
+builder
+    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
+        {
+            var soOptions = sp.GetRequiredService<IOptions<StackOverflowOptions>>().Value;
+
+            if (string.IsNullOrWhiteSpace(soOptions.BaseAddress))
+            {
+                throw new InvalidOperationException("StackOverflow URL не настроен в appsettings.json");
+            }
+
+            client.BaseAddress = new Uri(soOptions.BaseAddress);
+
+            client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
+        }
+    )
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate })
+    .AddStandardResilienceHandler();
+
+builder.Services.AddSingleton<ITgChatRepository, InMemoryTgChatRepository>();
+builder.Services.AddSingleton<ILinkRepository, InMemoryLinkRepository>();
+builder.Services.AddScoped<ITgChatService, TgChatService>();
+builder.Services.AddScoped<ILinkService, LinkService>();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<GlobalExceptionFilter>();
+});
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
 app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+app.MapControllers();
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+namespace LinkTracker.Scrapper
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    public class ScrapperApiMarker
+    {
+    }
 }

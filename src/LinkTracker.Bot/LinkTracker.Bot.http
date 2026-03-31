@@ -1,6 +1,12 @@
-@LinkTracker.Bot_HostAddress = http://localhost:5205
+### Тест отправки обновления
+POST http://localhost:5205/updates
+Content-Type: application/json
 
-GET {{LinkTracker.Bot_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
+{
+  "id": 1,
+  "url": "https://github.com/timtim/ggg",
+  "description": "Появился новый коммит!",
+  "chatIds": [
+    795203903
+  ]
+}

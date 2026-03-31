@@ -1,41 +1,54 @@
+using LinkTracker.Bot.Abstractions;
+using LinkTracker.Bot.Clients;
+using LinkTracker.Bot.Commands;
+using LinkTracker.Bot.Commands.Handlers;
+using LinkTracker.Bot.Options;
+using LinkTracker.Bot.Services;
+using Microsoft.Extensions.Options;
+using Telegram.Bot;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
+builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
 
+builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
+    .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
+    {
+        var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
+
+        return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
+    });
+builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
+{
+    var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
+    client.BaseAddress = new Uri(opts.BaseAddress);
+});
+builder.Services.AddTransient<IBotCommand, StartCommand>();
+builder.Services.AddTransient<IBotCommand, HelpCommand>();
+builder.Services.AddTransient<IBotCommand, ListCommand>();
+builder.Services.AddTransient<IBotCommand, UntrackCommand>();
+builder.Services.AddTransient<IBotCommand, TrackCommand>();
+builder.Services.AddTransient<IBotCommand, CancelCommand>();
+builder.Services.AddTransient<IStateHandler, TrackUrlHandler>();
+builder.Services.AddTransient<IStateHandler, TrackTagsHandler>();
+builder.Services.AddTransient<IStateHandler, TrackFiltersHandler>();
+builder.Services.AddTransient<IStateHandler, UntrackUrlHandler>();
+builder.Services.AddSingleton<UpdateHandler>();
+builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
+builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
+builder.Services.AddSingleton<NotificationQueue>();
+builder.Services.AddHostedService<BotPollingService>();
+builder.Services.AddHostedService<NotificationSenderService>();
+builder.Services.AddControllers();
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
-}
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
+app.MapControllers();
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
+namespace LinkTracker.Bot
 {
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+    public class BotApiMarker
+    {
+    }
 }

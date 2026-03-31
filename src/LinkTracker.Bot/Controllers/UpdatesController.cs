@@ -1,14 +1,13 @@
 ﻿using System.Net;
 using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.Services;
 using Microsoft.AspNetCore.Mvc;
-using Telegram.Bot;
-using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Controllers;
 
 [ApiController]
 [Route("updates")]
-public class UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesController> logger) : ControllerBase
+public class UpdatesController(NotificationQueue queue, ILogger<UpdatesController> logger) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> ProcessUpdate([FromBody] LinkUpdate updateRequest, CancellationToken cancellationToken)
@@ -22,19 +21,7 @@ public class UpdatesController(ITelegramBotClient botClient, ILogger<UpdatesCont
 
         foreach (var chatId in updateRequest.TgChatIds)
         {
-            try
-            {
-                await botClient.SendMessage(
-                    chatId,
-                    messageText,
-                    ParseMode.Html,
-                    cancellationToken: cancellationToken
-                );
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Не удалось отправить уведомление в чат {ChatId}", chatId);
-            }
+            await queue.EnqueueAsync(new NotificationMessage(chatId, messageText), cancellationToken);
         }
 
         return Ok("Обновление обработано");

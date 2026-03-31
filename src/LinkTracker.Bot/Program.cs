@@ -37,7 +37,9 @@ builder.Services.AddTransient<IStateHandler, UntrackUrlHandler>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
 builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
+builder.Services.AddSingleton<NotificationQueue>();
 builder.Services.AddHostedService<BotPollingService>();
+builder.Services.AddHostedService<NotificationSenderService>();
 builder.Services.AddControllers();
 var app = builder.Build();
 

@@ -65,15 +65,15 @@ public class TrackUrlHandler(
         {
             return false;
         }
-        
+
         var host = uri.Host.ToLowerInvariant().Replace("www.", "");
-        
+
         var segments = uri.AbsolutePath.Trim('/').Split('/');
 
         return host switch
         {
             "github.com" => segments.Length >= 2,
-            
+
             "stackoverflow.com" => segments.Length >= 2 &&
                                    segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) &&
                                    long.TryParse(segments[1], out _),

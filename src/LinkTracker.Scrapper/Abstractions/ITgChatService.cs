@@ -2,7 +2,7 @@
 
 public interface ITgChatService
 {
-    Task<bool> RegisterChatAsync(long tgChatId, CancellationToken cancellationToken);
-    Task<bool> DeleteChatAsync(long tgChatId, CancellationToken cancellationToken);
-    Task<bool> CheckChatExistsAsync(long tgChatId, CancellationToken cancellationToken);
+    Task<bool> RegisterChatAsync(long chatId, CancellationToken cancellationToken);
+    Task<bool> DeleteChatAsync(long chatId, CancellationToken cancellationToken);
+    Task<bool> CheckChatExistsAsync(long chatId, CancellationToken cancellationToken);
 }

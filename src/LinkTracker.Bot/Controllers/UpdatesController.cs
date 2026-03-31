@@ -13,13 +13,13 @@ public class UpdatesController(NotificationQueue queue, ILogger<UpdatesControlle
     public async Task<IActionResult> ProcessUpdate([FromBody] LinkUpdate updateRequest, CancellationToken cancellationToken)
     {
         logger.LogInformation("Получено обновление для ссылки {Url}. Отправляем уведомления {Count} пользователям...",
-            updateRequest.Url, updateRequest.TgChatIds.Length);
+            updateRequest.Url, updateRequest.ChatIds.Length);
 
         var safeUrl = WebUtility.HtmlEncode(updateRequest.Url);
         var safeDescription = WebUtility.HtmlEncode(updateRequest.Description);
         var messageText = $"<b>Обновление по отслеживаемой ссылке!</b>\n\n<a href=\"{safeUrl}\">{safeUrl}</a>\n\n<i>{safeDescription}</i>";
 
-        foreach (var chatId in updateRequest.TgChatIds)
+        foreach (var chatId in updateRequest.ChatIds)
         {
             await queue.EnqueueAsync(new NotificationMessage(chatId, messageText), cancellationToken);
         }

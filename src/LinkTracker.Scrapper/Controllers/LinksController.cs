@@ -9,11 +9,11 @@ namespace LinkTracker.Scrapper.Controllers;
 public class LinksController(ILinkService linkService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ListLinksResponse>> GetLinks([FromHeader(Name = "Tg-Chat-Id")] long tgChatId,
+    public async Task<ActionResult<ListLinksResponse>> GetLinks([FromHeader(Name = "Tg-Chat-Id")] long chatId,
         [FromQuery] string[]? tags,
         CancellationToken ct)
     {
-        var links = await linkService.GetLinksAsync(tgChatId, tags, ct);
+        var links = await linkService.GetLinksAsync(chatId, tags, ct);
 
         var response = new ListLinksResponse { Links = links.Select(l => new LinkResponse { Id = l.Id, Url = l.Url, Tags = l.Tags, Filters = l.Filters }).ToList(), Size = links.Count };
         return Ok(response);
@@ -21,11 +21,11 @@ public class LinksController(ILinkService linkService) : ControllerBase
 
     [HttpPost]
     public async Task<ActionResult<LinkResponse>> AddLink(
-        [FromHeader(Name = "Tg-Chat-Id")] long tgChatId,
+        [FromHeader(Name = "Tg-Chat-Id")] long chatId,
         [FromBody] AddLinkRequest request,
         CancellationToken ct)
     {
-        var addedLink = await linkService.AddLinkAsync(tgChatId, request.Link, request.Tags, request.Filters, ct);
+        var addedLink = await linkService.AddLinkAsync(chatId, request.Link, request.Tags, request.Filters, ct);
 
         var response = new LinkResponse { Id = addedLink!.Id, Url = addedLink.Url, Tags = addedLink.Tags, Filters = addedLink.Filters };
 
@@ -34,11 +34,11 @@ public class LinksController(ILinkService linkService) : ControllerBase
 
     [HttpDelete]
     public async Task<ActionResult<LinkResponse>> RemoveLink(
-        [FromHeader(Name = "Tg-Chat-Id")] long tgChatId,
+        [FromHeader(Name = "Tg-Chat-Id")] long chatId,
         [FromBody] RemoveLinkRequest request,
         CancellationToken ct)
     {
-        var removedLink = await linkService.RemoveLinkAsync(tgChatId, request.Link, ct);
+        var removedLink = await linkService.RemoveLinkAsync(chatId, request.Link, ct);
 
         var response = new LinkResponse { Id = removedLink!.Id, Url = removedLink.Url, Tags = removedLink.Tags, Filters = removedLink.Filters };
 
@@ -47,11 +47,11 @@ public class LinksController(ILinkService linkService) : ControllerBase
 
     [HttpGet("check")]
     public async Task<ActionResult<bool>> CheckLinkExists(
-        [FromHeader(Name = "Tg-Chat-Id")] long tgChatId,
+        [FromHeader(Name = "Tg-Chat-Id")] long chatId,
         [FromQuery] string url,
         CancellationToken ct)
     {
-        var exists = await linkService.CheckLinkExistsAsync(tgChatId, url, ct);
+        var exists = await linkService.CheckLinkExistsAsync(chatId, url, ct);
 
         return Ok(exists);
     }

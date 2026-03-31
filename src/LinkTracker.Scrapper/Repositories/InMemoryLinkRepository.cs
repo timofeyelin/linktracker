@@ -9,16 +9,16 @@ public class InMemoryLinkRepository : ILinkRepository
     private readonly ConcurrentDictionary<LinkKey, TrackedLink> _links = new();
     private long _nextId;
 
-    public Task<TrackedLink?> AddAsync(long tgChatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
+    public Task<TrackedLink?> AddAsync(long chatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
-        var key = new LinkKey(tgChatId, url);
+        var key = new LinkKey(chatId, url);
 
         var newId = Interlocked.Increment(ref _nextId);
 
         var newLink = new TrackedLink
         {
             Id = newId,
-            TgChatId = tgChatId,
+            ChatId = chatId,
             Url = url,
             Tags = tags?.ToList() ?? [],
             Filters = filters?.ToList() ?? []
@@ -29,10 +29,10 @@ public class InMemoryLinkRepository : ILinkRepository
             : Task.FromResult<TrackedLink?>(null);
     }
 
-    public Task<TrackedLink?> RemoveAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    public Task<TrackedLink?> RemoveAsync(long chatId, string url, CancellationToken cancellationToken)
     {
-        var key = new LinkKey(tgChatId, url);
-        
+        var key = new LinkKey(chatId, url);
+
         if (_links.TryRemove(key, out var removedLink))
         {
             return Task.FromResult<TrackedLink?>(Clone(removedLink));
@@ -41,9 +41,9 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult<TrackedLink?>(null);
     }
 
-    public Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, string[]? tags, CancellationToken cancellationToken)
+    public Task<List<TrackedLink>> GetAllByChatIdAsync(long chatId, string[]? tags, CancellationToken cancellationToken)
     {
-        var query = _links.Values.Where(l => l.TgChatId == tgChatId);
+        var query = _links.Values.Where(l => l.ChatId == chatId);
 
         if (tags is { Length: > 0 })
         {
@@ -55,9 +55,9 @@ public class InMemoryLinkRepository : ILinkRepository
         return Task.FromResult(userLinks);
     }
 
-    public Task<bool> ExistsAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    public Task<bool> ExistsAsync(long chatId, string url, CancellationToken cancellationToken)
     {
-        var key = new LinkKey(tgChatId, url);
+        var key = new LinkKey(chatId, url);
         return Task.FromResult(_links.ContainsKey(key));
     }
 
@@ -85,7 +85,7 @@ public class InMemoryLinkRepository : ILinkRepository
 
             var updatedLink = Clone(currentLink);
             updatedLink.LastUpdatedAt = newUpdatedAt;
-            
+
             if (_links.TryUpdate(linkKvp.Key, updatedLink, currentLink))
             {
                 break;
@@ -100,7 +100,7 @@ public class InMemoryLinkRepository : ILinkRepository
         return new TrackedLink
         {
             Id = source.Id,
-            TgChatId = source.TgChatId,
+            ChatId = source.ChatId,
             Url = source.Url,
             LastUpdatedAt = source.LastUpdatedAt,
             Tags = source.Tags?.ToList() ?? [],
@@ -108,5 +108,5 @@ public class InMemoryLinkRepository : ILinkRepository
         };
     }
 
-    private record LinkKey(long TgChatId, string Url);
+    private record LinkKey(long ChatId, string Url);
 }

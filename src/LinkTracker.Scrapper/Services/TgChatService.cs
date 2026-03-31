@@ -5,30 +5,30 @@ namespace LinkTracker.Scrapper.Services;
 
 public class TgChatService(ITgChatRepository chatRepository) : ITgChatService
 {
-    public async Task<bool> RegisterChatAsync(long tgChatId, CancellationToken cancellationToken)
+    public async Task<bool> RegisterChatAsync(long chatId, CancellationToken cancellationToken)
     {
-        var success = await chatRepository.AddAsync(tgChatId, cancellationToken);
+        var success = await chatRepository.AddAsync(chatId, cancellationToken);
         if (!success)
         {
-            throw new ChatAlreadyExistsException(tgChatId);
+            throw new ChatAlreadyExistsException(chatId);
         }
 
         return true;
     }
 
-    public async Task<bool> DeleteChatAsync(long tgChatId, CancellationToken cancellationToken)
+    public async Task<bool> DeleteChatAsync(long chatId, CancellationToken cancellationToken)
     {
-        var success = await chatRepository.RemoveAsync(tgChatId, cancellationToken);
+        var success = await chatRepository.RemoveAsync(chatId, cancellationToken);
         if (!success)
         {
-            throw new ChatNotFoundException(tgChatId);
+            throw new ChatNotFoundException(chatId);
         }
 
         return true;
     }
 
-    public Task<bool> CheckChatExistsAsync(long tgChatId, CancellationToken cancellationToken)
+    public Task<bool> CheckChatExistsAsync(long chatId, CancellationToken cancellationToken)
     {
-        return chatRepository.ExistsAsync(tgChatId, cancellationToken);
+        return chatRepository.ExistsAsync(chatId, cancellationToken);
     }
 }

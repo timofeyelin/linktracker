@@ -40,7 +40,7 @@ public class BotApiTests : IClassFixture<WebApplicationFactory<BotApiMarker>>
     [Fact]
     public async Task Test1_CorrectUpdate_ShouldReturnOk()
     {
-        var validPayload = new LinkUpdate { Id = 1, Url = "https://github.com/test/test", Description = "Обновление", TgChatIds = new[] { 12345L } };
+        var validPayload = new LinkUpdate { Id = 1, Url = "https://github.com/test/test", Description = "Обновление", ChatIds = new[] { 12345L } };
 
         var response = await _client.PostAsJsonAsync("/updates", validPayload);
 

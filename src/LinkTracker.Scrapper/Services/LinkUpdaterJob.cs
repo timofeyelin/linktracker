@@ -17,7 +17,7 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, ILinkService linkSer
         foreach (var group in groupedLinks)
         {
             var representativeLink = group.First();
-            var chatIds = group.Select(x => x.TgChatId).Distinct().ToArray();
+            var chatIds = group.Select(x => x.ChatId).Distinct().ToArray();
 
             try
             {
@@ -32,19 +32,13 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, ILinkService linkSer
                 {
                     "github.com" => await CheckGithubUpdateAsync(representativeLink, ct),
                     "stackoverflow.com" => await CheckStackOverflowUpdateAsync(representativeLink, ct),
-                    _ => (false, null, null),
+                    _ => (false, null, null)
                 };
 
                 if (hasUpdate && description != null && newDate != null)
                 {
                     await botClient.SendUpdateAsync(
-                        new LinkUpdate
-                        {
-                            Id = representativeLink.Id,
-                            Url = representativeLink.Url,
-                            Description = description,
-                            TgChatIds = chatIds,
-                        },
+                        new LinkUpdate { Id = representativeLink.Id, Url = representativeLink.Url, Description = description, ChatIds = chatIds },
                         ct
                     );
 

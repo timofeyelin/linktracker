@@ -23,7 +23,7 @@ public class StackOverflowClient(HttpClient httpClient) : IStackOverflowClient
         {
             return null;
         }
-        
+
         var apiUrl = $"/2.3/questions/{questionId}?site=stackoverflow";
         var response = await httpClient.GetAsync(apiUrl, cancellationToken);
 

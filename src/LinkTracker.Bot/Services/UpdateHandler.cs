@@ -54,7 +54,7 @@ public class UpdateHandler : IUpdateHandler
         _logger.LogInformation("Получено сообщение от {ChatId}: {Text}", chatId, messageText);
 
         var state = _stateManager.GetState(chatId);
-        
+
         if (messageText.StartsWith('/'))
         {
             var commandName = messageText.Split(' ')[0];
@@ -65,13 +65,13 @@ public class UpdateHandler : IUpdateHandler
                 return;
             }
         }
-        
+
         if (state != UserState.None && _stateHandlers.TryGetValue(state, out var stateHandler))
         {
             await stateHandler.HandleAsync(botClient, message, cancellationToken);
             return;
         }
-        
+
         _stateManager.ClearState(chatId);
         if (messageText.StartsWith('/'))
         {

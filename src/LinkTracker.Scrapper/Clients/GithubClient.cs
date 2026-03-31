@@ -24,7 +24,7 @@ public class GithubClient(HttpClient httpClient) : IGithubClient
 
         var owner = segments[0];
         var repo = segments[1];
-        
+
         var apiUrl = $"/repos/{owner}/{repo}";
         var response = await httpClient.GetAsync(apiUrl, cancellationToken);
 

@@ -1,6 +1,4 @@
-﻿using System.Text.Json.Serialization;
-
-namespace LinkTracker.Scrapper.DTO;
+﻿namespace LinkTracker.Scrapper.DTO;
 
 public record GithubRepositoryResponse
 {

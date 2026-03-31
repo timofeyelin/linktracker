@@ -26,8 +26,7 @@ builder.Services.AddQuartz(q =>
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder
-    .Services.AddHttpClient<IGithubClient, GithubClient>(
-        (sp, client) =>
+    .Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
         {
             var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
 
@@ -48,8 +47,7 @@ builder
     .AddStandardResilienceHandler();
 
 builder
-    .Services.AddHttpClient<IBotClient, BotClient>(
-        (sp, client) =>
+    .Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
         {
             var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
 
@@ -64,8 +62,7 @@ builder
     .AddStandardResilienceHandler();
 ;
 builder
-    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>(
-        (sp, client) =>
+    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
         {
             var soOptions = sp.GetRequiredService<IOptions<StackOverflowOptions>>().Value;
 
@@ -99,5 +96,7 @@ app.Run();
 
 namespace LinkTracker.Scrapper
 {
-    public class ScrapperApiMarker { }
+    public class ScrapperApiMarker
+    {
+    }
 }

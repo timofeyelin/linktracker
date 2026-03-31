@@ -10,45 +10,28 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
     public void OnException(ExceptionContext context)
     {
         var exception = context.Exception;
-
         logger.LogError(exception, "Перехвачено необработанное исключение: {Message}", exception.Message);
+
+        var (statusCode, description) = exception switch
+        {
+            ChatNotFoundException or LinkNotFoundException => (404, exception.Message),
+            ChatAlreadyExistsException or LinkAlreadyTrackedException => (409, exception.Message),
+            NotSupportedLinkException => (400, exception.Message),
+            _ => (500, "Произошла непредвиденная ошибка на сервере")
+        };
 
         var errorResponse = new ApiErrorResponse
         {
-            Description = "Произошла ошибка при обработке запроса",
-            Code = "500",
+            Description = description,
+            Code = statusCode.ToString(),
             ExceptionName = exception.GetType().Name,
-            ExceptionMessage = exception.Message,
+            ExceptionMessage = env.IsDevelopment() || statusCode != 500 ? exception.Message : "Скрыто в целях безопасности",
             Stacktrace = env.IsDevelopment()
                 ? exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? []
                 : []
         };
 
-        if (exception is ChatNotFoundException)
-        {
-            errorResponse.Code = "404";
-            errorResponse.Description = "Чат не существует";
-            context.Result = new NotFoundObjectResult(errorResponse);
-        }
-        else if (exception is LinkNotFoundException)
-        {
-            errorResponse.Code = "404";
-            errorResponse.Description = "Чат не существует или ссылка не найдена";
-            context.Result = new NotFoundObjectResult(errorResponse);
-        }
-        else if (exception is ChatAlreadyExistsException or LinkAlreadyTrackedException)
-        {
-            errorResponse.Code = "409";
-            errorResponse.Description = exception is ChatAlreadyExistsException
-                ? "Чат уже существует"
-                : "Ссылка уже отслеживается";
-
-            context.Result = new ConflictObjectResult(errorResponse);
-        }
-        else
-        {
-            context.Result = new ObjectResult(errorResponse) { StatusCode = 500 };
-        }
+        context.Result = new ObjectResult(errorResponse) { StatusCode = statusCode };
 
         context.ExceptionHandled = true;
     }

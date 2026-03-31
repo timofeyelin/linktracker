@@ -1,4 +1,5 @@
-﻿using Telegram.Bot;
+﻿using System.Text;
+using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types.Enums;
 
@@ -6,8 +7,8 @@ namespace LinkTracker.Bot.Services;
 
 public class NotificationSenderService(NotificationQueue queue, ITelegramBotClient botClient, ILogger<NotificationSenderService> logger) : BackgroundService
 {
-    private static readonly TimeSpan BatchWindow = TimeSpan.FromSeconds(5);
     private const int MaxTelegramMessageLength = 4000;
+    private static readonly TimeSpan BatchWindow = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,7 +44,7 @@ public class NotificationSenderService(NotificationQueue queue, ITelegramBotClie
                         continue;
                     }
 
-                    var currentChunk = new System.Text.StringBuilder();
+                    var currentChunk = new StringBuilder();
                     currentChunk.AppendLine($"<b>Обновление! (Уведомлений: {messagesForUser.Count})</b>\n");
 
                     for (var i = 0; i < messagesForUser.Count; i++)
@@ -87,7 +88,7 @@ public class NotificationSenderService(NotificationQueue queue, ITelegramBotClie
         {
             try
             {
-                await botClient.SendMessage(chatId: chatId, text: text, parseMode: ParseMode.Html, cancellationToken: stoppingToken);
+                await botClient.SendMessage(chatId, text, ParseMode.Html, cancellationToken: stoppingToken);
 
                 isProcessed = true;
             }

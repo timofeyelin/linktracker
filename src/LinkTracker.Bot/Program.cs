@@ -46,6 +46,9 @@ var app = builder.Build();
 app.MapControllers();
 app.Run();
 
-public class BotApiMarker
+namespace LinkTracker.Bot
 {
+    public class BotApiMarker
+    {
+    }
 }

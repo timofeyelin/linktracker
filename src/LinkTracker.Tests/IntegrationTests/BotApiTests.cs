@@ -1,7 +1,8 @@
 ﻿using System.Net;
 using System.Net.Http.Json;
+using LinkTracker.Bot;
 using LinkTracker.Bot.Abstractions;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;

@@ -2,7 +2,7 @@
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
@@ -28,7 +28,7 @@ public class UntrackUrlHandler(
             logger.LogInformation("Пользователь {ChatId} удалил ссылку {Url}", chatId, url);
             await botClient.SendMessage(chatId, ReplyMessages.UntrackSuccess, cancellationToken: cancellationToken);
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) 
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             logger.LogInformation("Пользователь {ChatId} попытался удалить несуществующую ссылку {Url}", chatId, url);
             await botClient.SendMessage(chatId, ReplyMessages.UntrackNotFound, cancellationToken: cancellationToken);

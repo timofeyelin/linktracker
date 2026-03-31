@@ -1,5 +1,5 @@
 ﻿using LinkTracker.Bot.Abstractions;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 
 namespace LinkTracker.Bot.Clients;
 

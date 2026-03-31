@@ -1,5 +1,5 @@
 ﻿using System.Net;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 using LinkTracker.Bot.Services;
 using Microsoft.AspNetCore.Mvc;
 

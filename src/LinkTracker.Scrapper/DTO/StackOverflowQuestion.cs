@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace LinkTracker.Scrapper.DTOs;
+namespace LinkTracker.Scrapper.DTO;
 
 public record StackOverflowQuestion
 {

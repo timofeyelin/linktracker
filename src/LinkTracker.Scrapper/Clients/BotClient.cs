@@ -1,5 +1,5 @@
 ﻿using LinkTracker.Scrapper.Abstractions;
-using LinkTracker.Scrapper.DTOs;
+using LinkTracker.Scrapper.DTO;
 
 namespace LinkTracker.Scrapper.Clients;
 

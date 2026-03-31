@@ -1,6 +1,6 @@
 ﻿using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.Domain;
-using LinkTracker.Scrapper.DTOs;
+using LinkTracker.Scrapper.DTO;
 using LinkTracker.Scrapper.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;

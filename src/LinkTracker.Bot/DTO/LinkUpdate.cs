@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Bot.DTOs;
+﻿namespace LinkTracker.Bot.DTO;
 
 public record LinkUpdate
 {

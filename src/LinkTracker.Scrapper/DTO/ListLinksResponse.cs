@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Scrapper.DTOs;
+﻿namespace LinkTracker.Scrapper.DTO;
 
 public record ListLinksResponse
 {

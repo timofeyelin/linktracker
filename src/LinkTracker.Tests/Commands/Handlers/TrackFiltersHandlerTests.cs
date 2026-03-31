@@ -1,7 +1,7 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands.Handlers;
 using LinkTracker.Bot.Domain;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Telegram.Bot;

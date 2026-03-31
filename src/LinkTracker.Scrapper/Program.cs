@@ -73,6 +73,9 @@ app.MapControllers();
 
 app.Run();
 
-public class ScrapperApiMarker
+namespace LinkTracker.Scrapper
 {
+    public class ScrapperApiMarker
+    {
+    }
 }

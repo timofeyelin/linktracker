@@ -1,4 +1,4 @@
-﻿using LinkTracker.Scrapper.DTOs;
+﻿using LinkTracker.Scrapper.DTO;
 
 namespace LinkTracker.Scrapper.Abstractions;
 

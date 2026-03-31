@@ -2,7 +2,7 @@
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands.Handlers;
 using LinkTracker.Bot.Constants;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -71,7 +71,7 @@ public class UntrackUrlHandlerTests
                 req.Text.Contains(ReplyMessages.UntrackNotFound)),
             Arg.Any<CancellationToken>());
     }
-    
+
     [Fact]
     public async Task HandleAsync_ServerError_ShouldHandleExceptionAndNotifyUser()
     {

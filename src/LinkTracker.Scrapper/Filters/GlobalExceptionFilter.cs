@@ -1,4 +1,4 @@
-﻿using LinkTracker.Scrapper.DTOs;
+﻿using LinkTracker.Scrapper.DTO;
 using LinkTracker.Scrapper.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;

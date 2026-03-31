@@ -8,10 +8,10 @@ public class NotificationQueue
 {
     private readonly Channel<NotificationMessage> _channel = Channel.CreateUnbounded<NotificationMessage>();
 
+    public ChannelReader<NotificationMessage> Reader => _channel.Reader;
+
     public async ValueTask EnqueueAsync(NotificationMessage message, CancellationToken cancellationToken = default)
     {
         await _channel.Writer.WriteAsync(message, cancellationToken);
     }
-    
-    public ChannelReader<NotificationMessage> Reader => _channel.Reader;
 }

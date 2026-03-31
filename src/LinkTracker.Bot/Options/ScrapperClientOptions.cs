@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Bot.Configuration;
+﻿namespace LinkTracker.Bot.Options;
 
 public record ScrapperClientOptions
 {

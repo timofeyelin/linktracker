@@ -1,8 +1,8 @@
 using System.Net;
 using LinkTracker.Scrapper.Abstractions;
 using LinkTracker.Scrapper.Clients;
-using LinkTracker.Scrapper.Configuration;
 using LinkTracker.Scrapper.Filters;
+using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Repositories;
 using LinkTracker.Scrapper.Services;
 using Microsoft.Extensions.Options;

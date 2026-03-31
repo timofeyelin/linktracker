@@ -1,4 +1,5 @@
-﻿using LinkTracker.Bot.Abstractions;
+﻿using System.Net;
+using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using Telegram.Bot;
@@ -37,7 +38,7 @@ public class TrackUrlHandler(
                 return;
             }
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
             logger.LogWarning("Чат {ChatId} не найден в системе при проверке ссылки.", chatId);
             stateManager.ClearState(chatId);
@@ -56,7 +57,7 @@ public class TrackUrlHandler(
             logger.LogInformation("Операция проверки ссылки для {ChatId} была отменена.", chatId);
             throw;
         }
-        
+
         logger.LogInformation("Пользователь {ChatId} прошел валидацию URL. Ожидаем теги.", chatId);
         stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
         await botClient.SendMessage(chatId, ReplyMessages.TrackEnterTags, cancellationToken: ct);

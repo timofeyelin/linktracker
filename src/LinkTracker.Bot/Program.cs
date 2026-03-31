@@ -2,20 +2,20 @@ using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Clients;
 using LinkTracker.Bot.Commands;
 using LinkTracker.Bot.Commands.Handlers;
-using LinkTracker.Bot.Configuration;
+using LinkTracker.Bot.Options;
 using LinkTracker.Bot.Services;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<BotConfiguration>(builder.Configuration.GetSection(nameof(BotConfiguration)));
+builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
 
 builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
     .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
     {
-        var botConfig = sp.GetRequiredService<IOptions<BotConfiguration>>().Value;
+        var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
 
         return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
     });

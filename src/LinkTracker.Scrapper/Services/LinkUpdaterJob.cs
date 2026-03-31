@@ -16,7 +16,6 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, ILinkService linkSer
 
         foreach (var group in groupedLinks)
         {
-
             if (ct.IsCancellationRequested)
             {
                 break;
@@ -56,7 +55,7 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, ILinkService linkSer
             }
             catch (OperationCanceledException)
             {
-                throw; 
+                throw;
             }
             catch (HttpRequestException ex)
             {

@@ -7,48 +7,35 @@ namespace LinkTracker.Scrapper.Repositories;
 public class InMemoryLinkRepository : ILinkRepository
 {
     private readonly ConcurrentDictionary<LinkKey, TrackedLink> _links = new();
-
-    private readonly Lock _writeLock = new();
     private long _nextId;
 
     public Task<TrackedLink?> AddAsync(long tgChatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
         var key = new LinkKey(tgChatId, url);
 
-        lock (_writeLock)
+        var newId = Interlocked.Increment(ref _nextId);
+
+        var newLink = new TrackedLink
         {
-            if (_links.ContainsKey(key))
-            {
-                return Task.FromResult<TrackedLink?>(null);
-            }
+            Id = newId,
+            TgChatId = tgChatId,
+            Url = url,
+            Tags = tags?.ToList() ?? [],
+            Filters = filters?.ToList() ?? []
+        };
 
-            var newId = ++_nextId;
-
-            var newLink = new TrackedLink
-            {
-                Id = newId,
-                TgChatId = tgChatId,
-                Url = url,
-                Tags = tags?.ToList() ?? [],
-                Filters = filters?.ToList() ?? []
-            };
-
-            _links.TryAdd(key, newLink);
-
-            return Task.FromResult<TrackedLink?>(Clone(newLink));
-        }
+        return _links.TryAdd(key, newLink)
+            ? Task.FromResult<TrackedLink?>(Clone(newLink))
+            : Task.FromResult<TrackedLink?>(null);
     }
 
     public Task<TrackedLink?> RemoveAsync(long tgChatId, string url, CancellationToken cancellationToken)
     {
         var key = new LinkKey(tgChatId, url);
-
-        lock (_writeLock)
+        
+        if (_links.TryRemove(key, out var removedLink))
         {
-            if (_links.TryRemove(key, out var removedLink))
-            {
-                return Task.FromResult<TrackedLink?>(Clone(removedLink));
-            }
+            return Task.FromResult<TrackedLink?>(Clone(removedLink));
         }
 
         return Task.FromResult<TrackedLink?>(null);
@@ -82,16 +69,26 @@ public class InMemoryLinkRepository : ILinkRepository
 
     public Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
-        lock (_writeLock)
+        var linkKvp = _links.FirstOrDefault(kvp => kvp.Value.Id == id);
+
+        if (linkKvp.Key == null)
         {
-            var linkKvp = _links.FirstOrDefault(kvp => kvp.Value.Id == id);
+            return Task.CompletedTask;
+        }
 
-            if (linkKvp.Value != null)
+        while (true)
+        {
+            if (!_links.TryGetValue(linkKvp.Key, out var currentLink))
             {
-                var updatedLink = Clone(linkKvp.Value);
-                updatedLink.LastUpdatedAt = newUpdatedAt;
+                break;
+            }
 
-                _links.TryUpdate(linkKvp.Key, updatedLink, linkKvp.Value);
+            var updatedLink = Clone(currentLink);
+            updatedLink.LastUpdatedAt = newUpdatedAt;
+            
+            if (_links.TryUpdate(linkKvp.Key, updatedLink, currentLink))
+            {
+                break;
             }
         }
 

@@ -61,16 +61,24 @@ public class TrackUrlHandler(
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
             !_supportedSchemes.Contains(uri.Scheme) ||
-            string.IsNullOrWhiteSpace(uri.Host) ||
-            !uri.Host.Contains('.'))
+            string.IsNullOrWhiteSpace(uri.Host))
         {
             return false;
         }
-
-        var host = uri.Host.ToLowerInvariant();
-        var isGithub = host == "github.com" || host.EndsWith(".github.com");
-        var isStackOverflow = host == "stackoverflow.com" || host.EndsWith(".stackoverflow.com");
         
-        return isGithub || isStackOverflow;
+        var host = uri.Host.ToLowerInvariant().Replace("www.", "");
+        
+        var segments = uri.AbsolutePath.Trim('/').Split('/');
+
+        return host switch
+        {
+            "github.com" => segments.Length >= 2,
+            
+            "stackoverflow.com" => segments.Length >= 2 &&
+                                   segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) &&
+                                   long.TryParse(segments[1], out _),
+
+            _ => false
+        };
     }
 }

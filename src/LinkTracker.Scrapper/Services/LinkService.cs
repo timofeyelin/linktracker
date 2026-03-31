@@ -13,16 +13,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
             throw new ChatNotFoundException(tgChatId);
         }
         
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            throw new NotSupportedLinkException(url);
-        }
-
-        var host = uri.Host.ToLowerInvariant();
-        var isGithub = host == "github.com" || host.EndsWith(".github.com");
-        var isStackOverflow = host == "stackoverflow.com" || host.EndsWith(".stackoverflow.com");
-
-        if (!isGithub && !isStackOverflow)
+        if (!IsSupportedAndValidUrl(url))
         {
             throw new NotSupportedLinkException(url);
         }
@@ -71,5 +62,26 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
     public async Task<bool> CheckLinkExistsAsync(long tgChatId, string url, CancellationToken cancellationToken)
     {
         return await linkRepository.ExistsAsync(tgChatId, url, cancellationToken);
+    }
+    private static bool IsSupportedAndValidUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        var host = uri.Host.ToLowerInvariant().Replace("www.", "");
+        var segments = uri.AbsolutePath.Trim('/').Split('/');
+
+        return host switch
+        {
+            "github.com" => segments.Length >= 2,
+            
+            "stackoverflow.com" => segments.Length >= 2 && 
+                                   segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) && 
+                                   long.TryParse(segments[1], out _),
+                               
+            _ => false
+        };
     }
 }

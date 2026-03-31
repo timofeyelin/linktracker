@@ -9,11 +9,23 @@ public class StackOverflowClient(HttpClient httpClient) : IStackOverflowClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    public async Task<StackOverflowResponse?> GetQuestionAsync(long questionId, CancellationToken cancellationToken = default)
+    public async Task<StackOverflowResponse?> GetQuestionAsync(string url, CancellationToken cancellationToken = default)
     {
-        var url = $"/2.3/questions/{questionId}?site=stackoverflow";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
 
-        var response = await httpClient.GetAsync(url, cancellationToken);
+        var segments = uri.AbsolutePath.Trim('/').Split('/');
+        if (segments.Length < 2 ||
+            !segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) ||
+            !long.TryParse(segments[1], out var questionId))
+        {
+            return null;
+        }
+        
+        var apiUrl = $"/2.3/questions/{questionId}?site=stackoverflow";
+        var response = await httpClient.GetAsync(apiUrl, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {

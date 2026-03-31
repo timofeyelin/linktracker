@@ -1,7 +1,6 @@
 ﻿using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands.Handlers;
 using LinkTracker.Bot.Constants;
-using LinkTracker.Bot.DTO;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Telegram.Bot;
@@ -36,17 +35,37 @@ public class TrackUrlHandlerTests
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains(ReplyMessages.TrackInvalidUrlFormat)),
+            Arg.Is<SendMessageRequest>(req => req.Text.Contains(ReplyMessages.TrackInvalidUrlFormat)),
             Arg.Any<CancellationToken>());
     }
 
+
+    [Fact]
+    public async Task HandleAsync_UnsupportedHost_ShouldNotifyUserAndNotCallApi()
+    {
+
+        var unsupportedUrl = "https://google.com/search?q=test";
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = unsupportedUrl };
+
+
+        await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
+
+
+        await _botClientMock.Received(1).SendRequest(
+            Arg.Is<SendMessageRequest>(req => req.Text.Contains(ReplyMessages.TrackInvalidUrlFormat)), 
+            Arg.Any<CancellationToken>());
+
+        await _scrapperClientMock.DidNotReceiveWithAnyArgs().AddLinkAsync(0, null!, CancellationToken.None);
+        await _scrapperClientMock.DidNotReceiveWithAnyArgs().CheckLinkExistsAsync(0, null!, CancellationToken.None);
+    }
+    
     [Fact]
     public async Task HandleAsync_DuplicateUrl_ShouldNotifyAlreadyTrackedAndClearState()
     {
         var duplicateUrl = "https://github.com/user/repo";
-
-        _scrapperClientMock.GetLinksAsync(_chatId, null, Arg.Any<CancellationToken>())
-            .Returns(new ListLinksResponse { Links = new List<LinkResponse> { new() { Id = 1, Url = duplicateUrl } }, Size = 1 });
+        
+        _scrapperClientMock.CheckLinkExistsAsync(_chatId, duplicateUrl, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var message = new Message { Chat = new Chat { Id = _chatId }, Text = duplicateUrl };
 
@@ -55,7 +74,7 @@ public class TrackUrlHandlerTests
         _stateManagerMock.Received(1).ClearState(_chatId);
 
         await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains(ReplyMessages.TrackLinkAlreadyTracked)),
+            Arg.Is<SendMessageRequest>(req => req.Text.Contains(ReplyMessages.TrackLinkAlreadyTracked)),
             Arg.Any<CancellationToken>());
     }
 }

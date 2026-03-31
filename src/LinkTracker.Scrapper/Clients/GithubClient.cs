@@ -9,11 +9,24 @@ public class GithubClient(HttpClient httpClient) : IGithubClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    public async Task<GithubRepositoryResponse?> GetRepositoryAsync(string owner, string repo, CancellationToken cancellationToken = default)
+    public async Task<GithubRepositoryResponse?> GetRepositoryAsync(string url, CancellationToken cancellationToken = default)
     {
-        var url = $"/repos/{owner}/{repo}";
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            return null;
+        }
 
-        var response = await httpClient.GetAsync(url, cancellationToken);
+        var segments = uri.AbsolutePath.Trim('/').Split('/');
+        if (segments.Length < 2)
+        {
+            return null;
+        }
+
+        var owner = segments[0];
+        var repo = segments[1];
+        
+        var apiUrl = $"/repos/{owner}/{repo}";
+        var response = await httpClient.GetAsync(apiUrl, cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
         {

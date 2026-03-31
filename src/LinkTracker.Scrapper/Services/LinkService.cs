@@ -12,7 +12,21 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
         {
             throw new ChatNotFoundException(tgChatId);
         }
+        
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            throw new NotSupportedLinkException(url);
+        }
 
+        var host = uri.Host.ToLowerInvariant();
+        var isGithub = host == "github.com" || host.EndsWith(".github.com");
+        var isStackOverflow = host == "stackoverflow.com" || host.EndsWith(".stackoverflow.com");
+
+        if (!isGithub && !isStackOverflow)
+        {
+            throw new NotSupportedLinkException(url);
+        }
+        
         var link = await linkRepository.AddAsync(tgChatId, url, tags, filters, cancellationToken);
         return link ?? throw new LinkAlreadyTrackedException(url);
     }

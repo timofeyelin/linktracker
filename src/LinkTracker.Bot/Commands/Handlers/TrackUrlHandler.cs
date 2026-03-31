@@ -59,9 +59,18 @@ public class TrackUrlHandler(
 
     private bool IsUrlValid(string url)
     {
-        return Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
-               _supportedSchemes.Contains(uri.Scheme) &&
-               !string.IsNullOrWhiteSpace(uri.Host) &&
-               uri.Host.Contains('.');
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            !_supportedSchemes.Contains(uri.Scheme) ||
+            string.IsNullOrWhiteSpace(uri.Host) ||
+            !uri.Host.Contains('.'))
+        {
+            return false;
+        }
+
+        var host = uri.Host.ToLowerInvariant();
+        var isGithub = host == "github.com" || host.EndsWith(".github.com");
+        var isStackOverflow = host == "stackoverflow.com" || host.EndsWith(".stackoverflow.com");
+        
+        return isGithub || isStackOverflow;
     }
 }

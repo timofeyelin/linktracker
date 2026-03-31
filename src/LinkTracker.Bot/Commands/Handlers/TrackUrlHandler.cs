@@ -32,21 +32,31 @@ public class TrackUrlHandler(
             if (await IsLinkAlreadyTracked(chatId, url, ct))
             {
                 logger.LogInformation("Пользователь {ChatId} попытался добавить уже отслеживаемую ссылку: {Url}", chatId, url);
-
                 stateManager.ClearState(chatId);
                 await botClient.SendMessage(chatId, ReplyMessages.TrackLinkAlreadyTracked, cancellationToken: ct);
                 return;
             }
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            logger.LogWarning(ex, "Ошибка при проверке ссылок для {ChatId}. Скрапер недоступен.", chatId);
-
+            logger.LogWarning("Чат {ChatId} не найден в системе при проверке ссылки.", chatId);
+            stateManager.ClearState(chatId);
+            await botClient.SendMessage(chatId, "Пожалуйста, сначала введите команду /start, чтобы зарегистрироваться.", cancellationToken: ct);
+            return;
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogError(ex, "Ошибка связи со скрапером для {ChatId}. Код: {StatusCode}", chatId, ex.StatusCode);
             stateManager.ClearState(chatId);
             await botClient.SendMessage(chatId, ReplyMessages.TrackServerError, cancellationToken: ct);
             return;
         }
-
+        catch (OperationCanceledException)
+        {
+            logger.LogInformation("Операция проверки ссылки для {ChatId} была отменена.", chatId);
+            throw;
+        }
+        
         logger.LogInformation("Пользователь {ChatId} прошел валидацию URL. Ожидаем теги.", chatId);
         stateManager.SetState(chatId, UserState.WaitingForTrackTags, url);
         await botClient.SendMessage(chatId, ReplyMessages.TrackEnterTags, cancellationToken: ct);

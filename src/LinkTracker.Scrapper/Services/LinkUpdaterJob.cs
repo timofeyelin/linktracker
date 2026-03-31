@@ -16,6 +16,12 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, ILinkService linkSer
 
         foreach (var group in groupedLinks)
         {
+
+            if (ct.IsCancellationRequested)
+            {
+                break;
+            }
+
             var representativeLink = group.First();
             var chatIds = group.Select(x => x.ChatId).Distinct().ToArray();
 
@@ -48,9 +54,17 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, ILinkService linkSer
                     }
                 }
             }
+            catch (OperationCanceledException)
+            {
+                throw; 
+            }
+            catch (HttpRequestException ex)
+            {
+                logger.LogWarning("Сервис недоступен при проверке {Url}. Ошибка: {Message}", representativeLink.Url, ex.Message);
+            }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Ошибка при проверке ссылки {Url}", representativeLink.Url);
+                logger.LogError(ex, "Критический сбой при обработке ссылки {Url}", representativeLink.Url);
             }
         }
     }

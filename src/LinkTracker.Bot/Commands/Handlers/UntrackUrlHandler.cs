@@ -1,4 +1,5 @@
-﻿using LinkTracker.Bot.Abstractions;
+﻿using System.Net;
+using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Constants;
 using LinkTracker.Bot.Domain;
 using LinkTracker.Bot.DTOs;
@@ -27,10 +28,15 @@ public class UntrackUrlHandler(
             logger.LogInformation("Пользователь {ChatId} удалил ссылку {Url}", chatId, url);
             await botClient.SendMessage(chatId, ReplyMessages.UntrackSuccess, cancellationToken: cancellationToken);
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) 
+        {
+            logger.LogInformation("Пользователь {ChatId} попытался удалить несуществующую ссылку {Url}", chatId, url);
+            await botClient.SendMessage(chatId, ReplyMessages.UntrackNotFound, cancellationToken: cancellationToken);
+        }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Не удалось удалить ссылку {Url} для пользователя {ChatId}", url, chatId);
-            await botClient.SendMessage(chatId, ReplyMessages.UntrackNotFoundOrError, cancellationToken: cancellationToken);
+            logger.LogError(ex, "Критическая ошибка при удалении ссылки {Url} для {ChatId}", url, chatId);
+            await botClient.SendMessage(chatId, ReplyMessages.UntrackServerError, cancellationToken: cancellationToken);
         }
         finally
         {

@@ -35,6 +35,7 @@ public static class ReplyMessages
 
     // Команда /untrack 
     public const string UntrackSuccess = "Ссылка успешно удалена.";
-    public const string UntrackNotFoundOrError = "Такой ссылки нет в вашем списке или произошла ошибка.";
+    public const string UntrackNotFound = "Такой ссылки нет в вашем списке отслеживаемых.";
+    public const string UntrackServerError = "Произошла ошибка при обращении к серверу. Ссылка не была удалена, пожалуйста, попробуйте позже.";
     public const string UntrackEnterUrl = "Пришлите ссылку, которую нужно удалить:";
 }

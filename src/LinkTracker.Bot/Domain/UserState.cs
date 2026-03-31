@@ -3,8 +3,8 @@
 public enum UserState
 {
     None = 0,
-    WaitingForUntrackUrl,
-    WaitingForTrackUrl,
-    WaitingForTrackTags,
-    WaitingForTrackFilters
+    WaitingForUntrackUrl = 1,
+    WaitingForTrackUrl = 2,
+    WaitingForTrackTags = 3,
+    WaitingForTrackFilters = 4
 }

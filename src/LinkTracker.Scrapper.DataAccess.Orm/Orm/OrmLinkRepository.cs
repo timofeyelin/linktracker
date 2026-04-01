@@ -8,7 +8,7 @@ namespace LinkTracker.Scrapper.DataAccess.Orm.Orm;
 
 public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
 {
-    public async Task<TrackedLink?> AddAsync(long tgChatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
+    public async Task<TrackedLink?> AddAsync(long chatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
         tags ??= [];
         filters ??= [];
@@ -24,21 +24,21 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
             dbContext.Links.Add(link);
         }
 
-        var alreadyTracked = await dbContext.Subscriptions.AnyAsync(s => s.ChatId == tgChatId && s.Link.Url == url, cancellationToken);
+        var alreadyTracked = await dbContext.Subscriptions.AnyAsync(s => s.ChatId == chatId && s.Link.Url == url, cancellationToken);
 
         if (alreadyTracked)
         {
             throw new LinkAlreadyTrackedException($"Вы уже отслеживаете ссылку {url}");
         }
 
-        var subscription = new SubscriptionEntity { ChatId = tgChatId, Link = link, Filters = filters };
+        var subscription = new SubscriptionEntity { ChatId = chatId, Link = link, Filters = filters };
         dbContext.Subscriptions.Add(subscription);
 
         if (tags.Count != 0)
         {
             var lowerTags = tags.Select(t => t.ToLower()).ToList();
 
-            var existingTags = await dbContext.Tags.Where(t => t.ChatId == tgChatId && lowerTags.Contains(t.Name.ToLower())).ToListAsync(cancellationToken);
+            var existingTags = await dbContext.Tags.Where(t => t.ChatId == chatId && lowerTags.Contains(t.Name.ToLower())).ToListAsync(cancellationToken);
 
             foreach (var tagName in tags)
             {
@@ -46,12 +46,12 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
 
                 if (tagEntity is null)
                 {
-                    tagEntity = new TagEntity { ChatId = tgChatId, Name = tagName };
+                    tagEntity = new TagEntity { ChatId = chatId, Name = tagName };
                     dbContext.Tags.Add(tagEntity);
                 }
 
                 subscription.SubscriptionTags.Add(
-                    new SubscriptionTagEntity { ChatId = tgChatId, Tag = tagEntity, Subscription = subscription }
+                    new SubscriptionTagEntity { ChatId = chatId, Tag = tagEntity, Subscription = subscription }
                 );
             }
         }
@@ -61,7 +61,7 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         return new TrackedLink
         {
             Id = link.Id,
-            TgChatId = tgChatId,
+            ChatId = chatId,
             Url = link.Url,
             Tags = tags,
             Filters = filters,
@@ -69,16 +69,16 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         };
     }
 
-    public async Task<TrackedLink?> RemoveAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    public async Task<TrackedLink?> RemoveAsync(long chatId, string url, CancellationToken cancellationToken)
     {
-        var subscription = await dbContext.Subscriptions.Include(s => s.Link).FirstOrDefaultAsync(s => s.ChatId == tgChatId && s.Link.Url == url, cancellationToken);
+        var subscription = await dbContext.Subscriptions.Include(s => s.Link).FirstOrDefaultAsync(s => s.ChatId == chatId && s.Link.Url == url, cancellationToken);
 
         if (subscription is null)
         {
             return null;
         }
 
-        var trackedLink = new TrackedLink { Id = subscription.Link.Id, Url = subscription.Link.Url, LastUpdatedAt = subscription.Link.LastObservedUpdateAt };
+        var trackedLink = new TrackedLink { Id = subscription.Link.Id, ChatId = chatId, Url = subscription.Link.Url, LastUpdatedAt = subscription.Link.LastObservedUpdateAt };
 
         dbContext.Subscriptions.Remove(subscription);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -86,18 +86,42 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         return trackedLink;
     }
 
-    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, int limit, int offset, CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long chatId, string[]? tags, int limit, int offset, CancellationToken cancellationToken)
     {
-        return await dbContext
-            .Subscriptions.Include(s => s.Link)
-            .Where(s => s.ChatId == tgChatId)
+        var query = dbContext.Subscriptions
+            .Include(s => s.Link)
+            .Where(s => s.ChatId == chatId);
+
+        if (tags is not { Length: > 0 })
+        {
+            return await query
+                .OrderBy(s => s.Link.Id)
+                .Skip(offset)
+                .Take(limit)
+                .Select(s => new TrackedLink
+                {
+                    Id = s.Link.Id,
+                    ChatId = s.ChatId,
+                    Url = s.Link.Url,
+                    Filters = s.Filters,
+                    LastUpdatedAt = s.Link.LastObservedUpdateAt
+                })
+                .ToListAsync(cancellationToken);
+        }
+
+        {
+            var lowerTags = tags.Select(t => t.ToLower()).ToList();
+            query = query.Where(s => s.SubscriptionTags.Any(st => lowerTags.Contains(st.Tag.Name.ToLower())));
+        }
+
+        return await query
             .OrderBy(s => s.Link.Id)
             .Skip(offset)
             .Take(limit)
             .Select(s => new TrackedLink
             {
                 Id = s.Link.Id,
-                TgChatId = s.ChatId,
+                ChatId = s.ChatId,
                 Url = s.Link.Url,
                 Filters = s.Filters,
                 LastUpdatedAt = s.Link.LastObservedUpdateAt
@@ -105,18 +129,20 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<bool> ExistsAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    public async Task<bool> ExistsAsync(long chatId, string url, CancellationToken cancellationToken)
     {
-        return await dbContext.Subscriptions.AnyAsync(s => s.ChatId == tgChatId && s.Link.Url == url, cancellationToken);
+        return await dbContext.Subscriptions.AnyAsync(s => s.ChatId == chatId && s.Link.Url == url, cancellationToken);
     }
 
     public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         return await dbContext
-            .Links.OrderBy(l => l.Id)
+            .Subscriptions
+            .Include(s => s.Link)
+            .OrderBy(s => s.Link.Id)
             .Skip(offset)
             .Take(limit)
-            .Select(l => new TrackedLink { Id = l.Id, Url = l.Url, LastUpdatedAt = l.LastObservedUpdateAt })
+            .Select(s => new TrackedLink { Id = s.Link.Id, ChatId = s.ChatId, Url = s.Link.Url, LastUpdatedAt = s.Link.LastObservedUpdateAt })
             .ToListAsync(cancellationToken);
     }
 

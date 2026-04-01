@@ -6,7 +6,7 @@ Content-Type: application/json
   "id": 1,
   "url": "https://github.com/timtim/ggg",
   "description": "Появился новый коммит!",
-  "tgChatIds": [
+  "chatIds": [
     795203903
   ]
 }

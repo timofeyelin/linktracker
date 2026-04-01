@@ -11,7 +11,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
 {
     private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string is missing");
 
-    public async Task<TrackedLink?> AddAsync(long tgChatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
+    public async Task<TrackedLink?> AddAsync(long chatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
         tags ??= [];
         filters ??= [];
@@ -42,7 +42,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
             var subId = await connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(
                     subSql,
-                    new { ChatId = tgChatId, LinkId = link.Id, Filters = filters.ToArray() },
+                    new { ChatId = chatId, LinkId = link.Id, Filters = filters.ToArray() },
                     transaction,
                     cancellationToken: cancellationToken
                 )
@@ -55,7 +55,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                                              SELECT @ChatId, unnest(@Tags::text[])
                                              ON CONFLICT (chat_id, lower(name)) DO NOTHING; 
                                              """;
-                await connection.ExecuteAsync(new CommandDefinition(insertTagsSql, new { ChatId = tgChatId, Tags = tags.ToArray() }, transaction, cancellationToken: cancellationToken));
+                await connection.ExecuteAsync(new CommandDefinition(insertTagsSql, new { ChatId = chatId, Tags = tags.ToArray() }, transaction, cancellationToken: cancellationToken));
 
                 const string linkTagsSql = """
                                            INSERT INTO subscription_tags (subscription_id, tag_id, chat_id)
@@ -66,7 +66,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                 await connection.ExecuteAsync(
                     new CommandDefinition(
                         linkTagsSql,
-                        new { SubId = subId, ChatId = tgChatId, Tags = tags.ToArray() },
+                        new { SubId = subId, ChatId = chatId, Tags = tags.ToArray() },
                         transaction,
                         cancellationToken: cancellationToken
                     )
@@ -89,7 +89,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         }
     }
 
-    public async Task<TrackedLink?> RemoveAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    public async Task<TrackedLink?> RemoveAsync(long chatId, string url, CancellationToken cancellationToken)
     {
         var sql = """
                   WITH deleted_sub AS (
@@ -107,33 +107,54 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
 
         await using var connection = new NpgsqlConnection(_connectionString);
 
-        return await connection.QuerySingleOrDefaultAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId, Url = url }, cancellationToken: cancellationToken));
+        return await connection.QuerySingleOrDefaultAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = chatId, Url = url }, cancellationToken: cancellationToken));
     }
 
-    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long tgChatId, int limit, int offset, CancellationToken cancellationToken)
+    public async Task<List<TrackedLink>> GetAllByChatIdAsync(long chatId, string[]? tags, int limit, int offset, CancellationToken cancellationToken)
     {
-        const string sql = """
-                           SELECT 
-                               l.id, 
-                               l.url, 
-                               l.source, 
-                               l.last_checked_at, 
-                               l.last_observed_update_at,
-                               l.created_at 
-                           FROM links l
-                           JOIN subscriptions s ON l.id = s.link_id
-                           WHERE s.chat_id = @ChatId
-                           ORDER BY l.id
-                           LIMIT @Limit OFFSET @Offset;
-                           """;
+        var hasTags = tags is { Length: > 0 };
+
+        var sql = """
+                  SELECT 
+                      l.id, 
+                      l.url, 
+                      l.source, 
+                      l.last_checked_at, 
+                      l.last_observed_update_at,
+                      l.created_at 
+                  FROM links l
+                  JOIN subscriptions s ON l.id = s.link_id
+                  WHERE s.chat_id = @ChatId
+                  """;
+
+        if (hasTags)
+        {
+            sql += """
+                     AND EXISTS (
+                         SELECT 1 
+                         FROM subscription_tags st
+                         JOIN tags t ON st.tag_id = t.id
+                         WHERE st.subscription_id = s.id AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])))
+                     )
+                   """;
+        }
+
+        sql += """
+
+                  ORDER BY l.id
+                  LIMIT @Limit OFFSET @Offset;
+               """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
-        var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(sql, new { ChatId = tgChatId, Limit = limit, Offset = offset }, cancellationToken: cancellationToken));
+        var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(
+            sql,
+            new { ChatId = chatId, Limit = limit, Offset = offset, Tags = tags ?? [] },
+            cancellationToken: cancellationToken));
 
         return links.ToList();
     }
 
-    public async Task<bool> ExistsAsync(long tgChatId, string url, CancellationToken cancellationToken)
+    public async Task<bool> ExistsAsync(long chatId, string url, CancellationToken cancellationToken)
     {
         const string sql = """
                            SELECT EXISTS (
@@ -144,8 +165,7 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                            """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
-        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(sql, new { ChatId = tgChatId, Url = url }, cancellationToken: cancellationToken));
-        ;
+        return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(sql, new { ChatId = chatId, Url = url }, cancellationToken: cancellationToken));
     }
 
     public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
@@ -161,7 +181,12 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                            """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
-        var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(sql, cancellationToken: cancellationToken));
+
+        var links = await connection.QueryAsync<TrackedLink>(new CommandDefinition(
+            sql,
+            new { Limit = limit, Offset = offset },
+            cancellationToken: cancellationToken));
+
         return links.ToList();
     }
 

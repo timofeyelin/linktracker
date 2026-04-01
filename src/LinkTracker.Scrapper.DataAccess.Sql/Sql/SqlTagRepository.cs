@@ -11,7 +11,7 @@ public class SqlTagRepository(IConfiguration configuration) : ITagRepository
     private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection")
                                                 ?? throw new InvalidOperationException("Connection string is missing");
 
-    public async Task<List<string>> GetAllByChatIdAsync(long tgChatId, CancellationToken cancellationToken)
+    public async Task<List<string>> GetAllByChatIdAsync(long chatId, CancellationToken cancellationToken)
     {
         const string sql = """
                            SELECT name 
@@ -21,13 +21,13 @@ public class SqlTagRepository(IConfiguration configuration) : ITagRepository
 
         await using var connection = new NpgsqlConnection(_connectionString);
         var tags = await connection.QueryAsync<string>(
-            new CommandDefinition(sql, new { ChatId = tgChatId }, cancellationToken: cancellationToken)
+            new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
         );
 
         return tags.ToList();
     }
 
-    public async Task AddAsync(long tgChatId, string tagName, CancellationToken cancellationToken)
+    public async Task AddAsync(long chatId, string tagName, CancellationToken cancellationToken)
     {
         const string sql = """
                            INSERT INTO tags (chat_id, name)
@@ -37,11 +37,11 @@ public class SqlTagRepository(IConfiguration configuration) : ITagRepository
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.ExecuteAsync(
-            new CommandDefinition(sql, new { ChatId = tgChatId, Name = tagName }, cancellationToken: cancellationToken)
+            new CommandDefinition(sql, new { ChatId = chatId, Name = tagName }, cancellationToken: cancellationToken)
         );
     }
 
-    public async Task RemoveAsync(long tgChatId, string tagName, CancellationToken cancellationToken)
+    public async Task RemoveAsync(long chatId, string tagName, CancellationToken cancellationToken)
     {
         const string sql = """
                            DELETE FROM tags 
@@ -50,11 +50,11 @@ public class SqlTagRepository(IConfiguration configuration) : ITagRepository
 
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.ExecuteAsync(
-            new CommandDefinition(sql, new { ChatId = tgChatId, Name = tagName }, cancellationToken: cancellationToken)
+            new CommandDefinition(sql, new { ChatId = chatId, Name = tagName }, cancellationToken: cancellationToken)
         );
     }
 
-    public async Task UpdateAsync(long tgChatId, string oldName, string newName, CancellationToken cancellationToken)
+    public async Task UpdateAsync(long chatId, string oldName, string newName, CancellationToken cancellationToken)
     {
         const string sql = """
                            UPDATE tags 
@@ -67,7 +67,7 @@ public class SqlTagRepository(IConfiguration configuration) : ITagRepository
         try
         {
             await connection.ExecuteAsync(
-                new CommandDefinition(sql, new { ChatId = tgChatId, OldName = oldName, NewName = newName }, cancellationToken: cancellationToken)
+                new CommandDefinition(sql, new { ChatId = chatId, OldName = oldName, NewName = newName }, cancellationToken: cancellationToken)
             );
         }
         catch (PostgresException ex) when (ex.SqlState == "23505")

@@ -1,20 +1,21 @@
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Clients;
 using LinkTracker.Bot.Commands;
-using LinkTracker.Bot.Configuration;
+using LinkTracker.Bot.Commands.Handlers;
+using LinkTracker.Bot.Options;
 using LinkTracker.Bot.Services;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<BotConfiguration>(builder.Configuration.GetSection(nameof(BotConfiguration)));
+builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
 
 builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
     .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
     {
-        var botConfig = sp.GetRequiredService<IOptions<BotConfiguration>>().Value;
+        var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
 
         return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
     });
@@ -22,6 +23,7 @@ builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
 {
     var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
     client.BaseAddress = new Uri(opts.BaseAddress);
+    client.Timeout = TimeSpan.FromSeconds(10);
 });
 builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
@@ -29,10 +31,16 @@ builder.Services.AddTransient<IBotCommand, ListCommand>();
 builder.Services.AddTransient<IBotCommand, UntrackCommand>();
 builder.Services.AddTransient<IBotCommand, TrackCommand>();
 builder.Services.AddTransient<IBotCommand, CancelCommand>();
+builder.Services.AddTransient<IStateHandler, TrackUrlHandler>();
+builder.Services.AddTransient<IStateHandler, TrackTagsHandler>();
+builder.Services.AddTransient<IStateHandler, TrackFiltersHandler>();
+builder.Services.AddTransient<IStateHandler, UntrackUrlHandler>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
 builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
+builder.Services.AddSingleton<NotificationQueue>();
 builder.Services.AddHostedService<BotPollingService>();
+builder.Services.AddHostedService<NotificationSenderService>();
 builder.Services.AddControllers();
 var app = builder.Build();
 

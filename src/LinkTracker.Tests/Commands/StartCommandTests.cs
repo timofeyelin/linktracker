@@ -1,3 +1,4 @@
+using System.Net;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Commands;
 using LinkTracker.Bot.Constants;
@@ -31,6 +32,7 @@ public class StartCommandTests
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
+
         await _scrapperClientMock.Received(1).RegisterChatAsync(12345, Arg.Any<CancellationToken>());
 
         var expectedText = string.Format(ReplyMessages.StartWelcomeTemplate, "Tim");
@@ -44,12 +46,11 @@ public class StartCommandTests
     public async Task StartCommand_ChatAlreadyExists_ShouldStillSendWelcome()
     {
         _scrapperClientMock.RegisterChatAsync(12345, Arg.Any<CancellationToken>())
-            .Returns(Task.FromException(new Exception("Чат уже существует")));
+            .Returns(Task.FromException(new HttpRequestException("Чат уже существует", null, HttpStatusCode.Conflict)));
 
         var message = new Message { Chat = new Chat { Id = 12345 }, From = new User { FirstName = "Tim" }, Text = "/start" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
-
         var expectedText = string.Format(ReplyMessages.StartWelcomeTemplate, "Tim");
         await _botClientMock.Received(1).SendRequest(
             Arg.Is<SendMessageRequest>(req => req.Text == expectedText),

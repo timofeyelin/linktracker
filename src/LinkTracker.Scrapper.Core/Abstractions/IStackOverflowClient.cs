@@ -1,8 +1,8 @@
-﻿using LinkTracker.Scrapper.Core.DTOs;
+﻿using LinkTracker.Scrapper.Core.DTO;
 
 namespace LinkTracker.Scrapper.Core.Abstractions;
 
 public interface IStackOverflowClient
 {
-    Task<StackOverflowResponse?> GetQuestionAsync(long questionId, CancellationToken cancellationToken = default);
+    Task<StackOverflowResponse?> GetQuestionAsync(string url, CancellationToken cancellationToken = default);
 }

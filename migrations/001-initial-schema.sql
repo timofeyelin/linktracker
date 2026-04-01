@@ -62,4 +62,3 @@ create table subscription_tags
 );
 
 create index ix_subscription_tags_tag_id on subscription_tags (tag_id);
-CREATE INDEX ix_subscription_tags_subscription_id ON subscription_tags (subscription_id);

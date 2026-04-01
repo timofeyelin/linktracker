@@ -1,7 +1,6 @@
 ﻿using System.Text;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Constants;
-using LinkTracker.Bot.Domain;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 
@@ -11,7 +10,6 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 {
     public string Command => "/list";
     public string Description => "Показать отслеживаемые ссылки";
-    public UserState[] HandledStates => Array.Empty<UserState>();
 
     public async Task ExecuteAsync(ITelegramBotClient botClient, Message message, CancellationToken cancellationToken)
     {
@@ -19,28 +17,27 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 
         try
         {
-            var response = await scrapperClient.GetLinksAsync(chatId, cancellationToken);
+            var parts = message.Text?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var targetTag = parts?.Length > 1 ? parts[1] : null;
+
+            string[]? tagsToSearch = string.IsNullOrEmpty(targetTag) ? null : [targetTag];
+
+            var response = await scrapperClient.GetLinksAsync(chatId, tagsToSearch, cancellationToken);
             var allLinks = response.Links;
 
             if (allLinks.Count == 0)
             {
-                await botClient.SendMessage(chatId, ReplyMessages.ListEmpty, cancellationToken: cancellationToken);
-                return;
-            }
-
-            var parts = message.Text?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var targetTag = parts?.Length > 1 ? parts[1] : null;
-
-            if (!string.IsNullOrEmpty(targetTag))
-            {
-                allLinks = allLinks.Where(l => l.Tags.Contains(targetTag, StringComparer.OrdinalIgnoreCase)).ToList();
-
-                if (allLinks.Count == 0)
+                if (targetTag == null)
+                {
+                    await botClient.SendMessage(chatId, ReplyMessages.ListEmpty, cancellationToken: cancellationToken);
+                }
+                else
                 {
                     var text = string.Format(ReplyMessages.ListEmptyForTagTemplate, targetTag);
                     await botClient.SendMessage(chatId, text, cancellationToken: cancellationToken);
-                    return;
                 }
+
+                return;
             }
 
             var sb = new StringBuilder();
@@ -57,7 +54,7 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
 
             await botClient.SendMessage(chatId, sb.ToString(), cancellationToken: cancellationToken);
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex)
         {
             logger.LogError(ex, "Ошибка при получении списка ссылок для {ChatId}", chatId);
             await botClient.SendMessage(chatId, ReplyMessages.ListError, cancellationToken: cancellationToken);

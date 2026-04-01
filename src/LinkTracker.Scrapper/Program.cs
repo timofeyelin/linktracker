@@ -1,11 +1,11 @@
 using System.Net;
 using Dapper;
 using LinkTracker.Scrapper.Clients;
-using LinkTracker.Scrapper.Configuration;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.DataAccess.Orm.Orm;
 using LinkTracker.Scrapper.DataAccess.Sql.Sql;
 using LinkTracker.Scrapper.Filters;
+using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -39,8 +39,8 @@ else
     throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
 }
 
-var githubToken = builder.Configuration["GithubOptions:Token"];
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
+builder.Services.Configure<StackOverflowOptions>(builder.Configuration.GetSection("StackOverflowOptions"));
 builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));
 builder.Services.Configure<SchedulerOptions>(builder.Configuration.GetSection("Scheduler"));
 builder.Services.AddQuartz(q =>
@@ -55,40 +55,59 @@ builder.Services.AddQuartz(q =>
     q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger").WithSimpleSchedule(x => x.WithInterval(interval).RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
-builder.Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
-    {
-        var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
-
-        client.BaseAddress = new Uri("https://api.github.com");
-        client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
-
-        if (!string.IsNullOrWhiteSpace(githubOptions.Token))
-        {
-            client.DefaultRequestHeaders.Add("Authorization", $"Bearer {githubOptions.Token}");
-        }
-    }
-);
-
-builder.Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
-    {
-        var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
-
-        if (string.IsNullOrWhiteSpace(botOptions.BaseAddress))
-        {
-            throw new InvalidOperationException("Bot URL не настроен");
-        }
-
-        client.BaseAddress = new Uri(botOptions.BaseAddress);
-    }
-);
 builder
-    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>(client =>
-    {
-        client.BaseAddress = new Uri("https://api.stackexchange.com");
+    .Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
+        {
+            var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
 
-        client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
-    })
-    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate });
+            if (string.IsNullOrWhiteSpace(githubOptions.BaseAddress))
+            {
+                throw new InvalidOperationException("GitHub URL не настроен в appsettings.json");
+            }
+
+            client.BaseAddress = new Uri(githubOptions.BaseAddress);
+            client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
+
+            if (!string.IsNullOrWhiteSpace(githubOptions.Token))
+            {
+                client.DefaultRequestHeaders.Add("Authorization", $"Bearer {githubOptions.Token}");
+            }
+        }
+    )
+    .AddStandardResilienceHandler();
+
+builder
+    .Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
+        {
+            var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
+
+            if (string.IsNullOrWhiteSpace(botOptions.BaseAddress))
+            {
+                throw new InvalidOperationException("Bot URL не настроен");
+            }
+
+            client.BaseAddress = new Uri(botOptions.BaseAddress);
+        }
+    )
+    .AddStandardResilienceHandler();
+;
+builder
+    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
+        {
+            var soOptions = sp.GetRequiredService<IOptions<StackOverflowOptions>>().Value;
+
+            if (string.IsNullOrWhiteSpace(soOptions.BaseAddress))
+            {
+                throw new InvalidOperationException("StackOverflow URL не настроен в appsettings.json");
+            }
+
+            client.BaseAddress = new Uri(soOptions.BaseAddress);
+
+            client.DefaultRequestHeaders.Add("User-Agent", "LinkTracker-Scrapper");
+        }
+    )
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate })
+    .AddStandardResilienceHandler();
 
 builder.Services.AddScoped<ITgChatService, TgChatService>();
 builder.Services.AddScoped<ILinkService, LinkService>();

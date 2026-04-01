@@ -7,19 +7,19 @@ namespace LinkTracker.Scrapper.Controllers;
 [Route("tg-chat")]
 public class TgChatController(ITgChatService chatService) : ControllerBase
 {
-    [HttpPost("{id}")]
-    public async Task<IActionResult> RegisterChat(long id, CancellationToken ct)
+    [HttpPost("{chatId}")]
+    public async Task<IActionResult> RegisterChat(long chatId, CancellationToken ct)
     {
-        await chatService.RegisterChatAsync(id, ct);
+        await chatService.RegisterChatAsync(chatId, ct);
 
-        return Ok("Чат зарегистрирован");
+        return Ok();
     }
 
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteChat(long id, CancellationToken ct)
+    [HttpDelete("{chatId}")]
+    public async Task<IActionResult> DeleteChat(long chatId, CancellationToken ct)
     {
-        await chatService.DeleteChatAsync(id, ct);
+        await chatService.DeleteChatAsync(chatId, ct);
 
-        return Ok("Чат успешно удалён");
+        return Ok();
     }
 }

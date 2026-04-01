@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Bot.DTOs;
+﻿namespace LinkTracker.Scrapper.Core.DTO;
 
 public record ApiErrorResponse
 {

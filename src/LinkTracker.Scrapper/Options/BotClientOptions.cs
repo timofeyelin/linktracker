@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Scrapper.Configuration;
+﻿namespace LinkTracker.Scrapper.Options;
 
 public class BotClientOptions
 {

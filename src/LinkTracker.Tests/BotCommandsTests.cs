@@ -21,8 +21,9 @@ public class BotCommandsTests
         stateManagerSub.GetState(Arg.Any<long>()).Returns(UserState.None);
 
         var emptyCommandsList = new List<IBotCommand>();
+        var emptyHandlersList = new List<IStateHandler>();
 
-        var handler = new UpdateHandler(emptyCommandsList, loggerSub, stateManagerSub);
+        var handler = new UpdateHandler(emptyCommandsList, emptyHandlersList, loggerSub, stateManagerSub);
 
         var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/unknown" } };
 
@@ -47,7 +48,9 @@ public class BotCommandsTests
         var knownCommandMock = Substitute.For<IBotCommand>();
         knownCommandMock.Command.Returns("/start");
 
-        var handler = new UpdateHandler(new[] { knownCommandMock }, loggerSub, stateManagerSub);
+        var emptyHandlersList = new List<IStateHandler>();
+
+        var handler = new UpdateHandler(new[] { knownCommandMock }, emptyHandlersList, loggerSub, stateManagerSub);
 
         var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/start" } };
 

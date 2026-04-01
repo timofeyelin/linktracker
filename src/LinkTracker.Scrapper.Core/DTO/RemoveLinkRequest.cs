@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Scrapper.Core.DTOs;
+﻿namespace LinkTracker.Scrapper.Core.DTO;
 
 public record RemoveLinkRequest
 {

@@ -2,7 +2,7 @@
 using System.Net.Http.Json;
 using LinkTracker.Bot;
 using LinkTracker.Bot.Abstractions;
-using LinkTracker.Bot.DTOs;
+using LinkTracker.Bot.DTO;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +40,7 @@ public class BotApiTests : IClassFixture<WebApplicationFactory<BotApiMarker>>
     [Fact]
     public async Task Test1_CorrectUpdate_ShouldReturnOk()
     {
-        var validPayload = new LinkUpdate { Id = 1, Url = "https://github.com/test/test", Description = "Обновление", TgChatIds = new[] { 12345L } };
+        var validPayload = new LinkUpdate { Id = 1, Url = "https://github.com/test/test", Description = "Обновление", ChatIds = new[] { 12345L } };
 
         var response = await _client.PostAsJsonAsync("/updates", validPayload);
 

@@ -30,10 +30,13 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                                    INSERT INTO links (url, source)
                                    VALUES (@Url, @Source)
                                    ON CONFLICT (url) DO UPDATE SET url = EXCLUDED.url
-                                   RETURNING id, url, source, last_checked_at, last_observed_update_at, created_at;
+                                   RETURNING 
+                                       id, 
+                                       url, 
+                                       last_observed_update_at AS last_updated_at;
                                    """;
             var link = await connection.QuerySingleAsync<TrackedLink>(new CommandDefinition(linkSql, new { Url = url, Source = source }, transaction, cancellationToken: cancellationToken));
-
+            link.ChatId = chatId;
             const string subSql = """
                                   INSERT INTO subscriptions (chat_id, link_id, filters)
                                   VALUES (@ChatId, @LinkId, @Filters)
@@ -95,12 +98,13 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
                   WITH deleted_sub AS (
                       DELETE FROM subscriptions
                       WHERE chat_id = @ChatId AND link_id = (SELECT id FROM links WHERE url = @Url)
-                      RETURNING link_id
+                      RETURNING link_id, chat_id
                   )
-                  SELECT l.id, l.url, l.source, 
-                         l.last_checked_at, 
-                         l.last_observed_update_at, 
-                         l.created_at
+                  SELECT 
+                      l.id, 
+                      d.chat_id,
+                      l.url, 
+                      l.last_observed_update_at AS last_updated_at
                   FROM links l
                   JOIN deleted_sub d ON l.id = d.link_id;
                   """;
@@ -117,11 +121,15 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
         var sql = """
                   SELECT 
                       l.id, 
+                      s.chat_id, 
                       l.url, 
-                      l.source, 
-                      l.last_checked_at, 
-                      l.last_observed_update_at,
-                      l.created_at 
+                      l.last_observed_update_at AS last_updated_at,
+                      ARRAY(
+                      SELECT t.name 
+                      FROM subscription_tags st
+                      JOIN tags t ON st.tag_id = t.id
+                      WHERE st.subscription_id = s.id
+                  ) AS tags
                   FROM links l
                   JOIN subscriptions s ON l.id = s.link_id
                   WHERE s.chat_id = @ChatId
@@ -171,12 +179,20 @@ public class SqlLinkRepository(IConfiguration configuration) : ILinkRepository
     public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
-                           SELECT id, url, source, 
-                                  last_checked_at, 
-                                  last_observed_update_at, 
-                                  created_at
-                           FROM links
-                           ORDER BY id
+                           SELECT 
+                               l.id,
+                               s.chat_id, 
+                               l.url, 
+                               l.last_observed_update_at AS last_updated_at,
+                               ARRAY(
+                               SELECT t.name 
+                               FROM subscription_tags st
+                               JOIN tags t ON st.tag_id = t.id
+                               WHERE st.subscription_id = s.id
+                           ) AS tags
+                           FROM subscriptions s
+                           INNER JOIN links l ON s.link_id = l.id
+                           ORDER BY l.id, s.id
                            LIMIT @Limit OFFSET @Offset;
                            """;
 

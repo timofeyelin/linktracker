@@ -9,7 +9,7 @@ public class SubscriptionEntity
 
     public List<string> Filters { get; set; } = [];
 
-    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset CreatedAt { get; set; }
 
     public TgChatEntity Chat { get; set; } = null!;
     public LinkEntity Link { get; set; } = null!;

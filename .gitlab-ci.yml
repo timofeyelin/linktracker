@@ -8,9 +8,6 @@ stages:
   - validate
   - test
 
-variables:
-  GITLAB_DOCKER_PROXY: gitlab.education.tbank.ru:443/backend-academy-dotnet-2025/lecture-materials/dependency_proxy/containers
-
 
 build:
   stage: build
@@ -41,9 +38,9 @@ module_test:
     - dotnet test --filter "Category!=Integration"
 
 integration_test:
-  image: mcr.microsoft.com/dotnet/sdk:9.0 
+  image: mcr.microsoft.com/dotnet/sdk:9.0
   stage: test
-  needs: 
+  needs:
     - job: module_test
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == "master"
@@ -64,6 +61,14 @@ integration_test:
   before_script:
     - curl -fsSL https://get.docker.com | sh
     - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
-    - sleep 15
+    - |
+      counter=0
+      while ! docker info --format '{{.ID}}' >/dev/null 2>&1; do
+        counter=$((counter+1))
+        if [ $counter -eq 30 ]; then
+          exit 1
+        fi
+        sleep 1
+      done
   script:
     - dotnet test --filter "Category=Integration"

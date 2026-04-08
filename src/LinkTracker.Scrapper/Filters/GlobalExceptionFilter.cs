@@ -10,29 +10,39 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
     public void OnException(ExceptionContext context)
     {
         var exception = context.Exception;
-        logger.LogError(exception, "Перехвачено необработанное исключение: {Message}", exception.Message);
 
         var (statusCode, description) = exception switch
         {
-            ChatNotFoundException or LinkNotFoundException => (404, exception.Message),
-            ChatAlreadyExistsException or LinkAlreadyTrackedException => (409, exception.Message),
-            NotSupportedLinkException => (400, exception.Message),
+            ChatNotFoundException or LinkNotFoundException or TagNotFoundException => (404, exception.Message),
+            ChatAlreadyExistsException or LinkAlreadyTrackedException or TagAlreadyExistsException => (409, exception.Message),
+            NotSupportedLinkException or ArgumentException => (400, exception.Message),
             _ => (500, "Произошла непредвиденная ошибка на сервере")
         };
+
+        if (statusCode == 500)
+        {
+            logger.LogError(exception, "Критическая ошибка сервера (500): {Message}", exception.Message);
+        }
+        else
+        {
+            logger.LogWarning("Бизнес-исключение {ExceptionType} ({StatusCode}): {Message}",
+                exception.GetType().Name, statusCode, exception.Message);
+        }
 
         var errorResponse = new ApiErrorResponse
         {
             Description = description,
             Code = statusCode.ToString(),
             ExceptionName = exception.GetType().Name,
-            ExceptionMessage = env.IsDevelopment() || statusCode != 500 ? exception.Message : "Скрыто в целях безопасности",
+            ExceptionMessage = env.IsDevelopment() || statusCode != 500
+                ? exception.Message
+                : "Скрыто в целях безопасности",
             Stacktrace = env.IsDevelopment()
                 ? exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? []
                 : []
         };
 
         context.Result = new ObjectResult(errorResponse) { StatusCode = statusCode };
-
         context.ExceptionHandled = true;
     }
 }

@@ -18,17 +18,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<TgChatEntity>(entity =>
         {
             entity.HasKey(e => e.ChatId);
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .ValueGeneratedOnAdd();
         });
 
         modelBuilder.Entity<LinkEntity>(entity =>
         {
             entity.HasIndex(e => e.Url).IsUnique();
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .ValueGeneratedOnAdd();
         });
 
         modelBuilder.Entity<SubscriptionEntity>(entity =>
         {
             entity.HasIndex(e => new { e.ChatId, e.LinkId }).IsUnique();
             entity.HasIndex(e => new { e.Id, e.ChatId }).IsUnique();
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .ValueGeneratedOnAdd();
         });
 
         modelBuilder.Entity<TagEntity>(entity =>
@@ -38,6 +47,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => new { e.ChatId, e.Name })
                 .IsUnique()
                 .HasDatabaseName("ix_tags_chat_name_lower");
+            entity.Property(e => e.CreatedAt)
+                .HasDefaultValueSql("now()")
+                .ValueGeneratedOnAdd();
         });
 
         modelBuilder.Entity<SubscriptionTagEntity>(entity =>

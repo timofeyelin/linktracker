@@ -7,6 +7,7 @@
 
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
+        <UserSecretsId>ef988353-27e4-4bb7-af83-55db6052d065</UserSecretsId>
     </PropertyGroup>
 
     <ItemGroup>
@@ -32,9 +33,9 @@
         <ProjectReference Include="..\LinkTracker.Scrapper\LinkTracker.Scrapper.csproj"/>
     </ItemGroup>
     <ItemGroup>
-        <None Include="..\..\migrations\001-initial-schema.sql">
+        <None Include="..\..\migrations\**\*.sql">
+            <Link>migrations\%(RecursiveDir)%(FileName)%(Extension)</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-            <Link>migrations\001-initial-schema.sql</Link>
         </None>
     </ItemGroup>
 </Project>

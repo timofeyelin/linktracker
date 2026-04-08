@@ -20,21 +20,28 @@ public class LinkUpdaterJob(
         var limit = 50;
         var offset = 0;
 
+        logger.LogDebug("Запуск фоновой задачи обновления ссылок. Размер страницы: {Limit}", limit);
+
         while (!ct.IsCancellationRequested)
         {
+            logger.LogDebug("Загрузка порции ссылок из базы данных. Offset: {Offset}", offset);
             var allLinks = await linkService.GetAllLinksAsync(limit, offset, ct);
 
             if (allLinks.Count == 0)
             {
+                logger.LogDebug("Список ссылок для обновления исчерпан. Обработка завершена");
                 break;
             }
 
             var groupedLinks = allLinks.GroupBy(link => link.Url).ToList();
+            logger.LogDebug("Загружено {Count} записей. Сформировано {GroupCount} уникальных групп для проверки",
+                allLinks.Count, groupedLinks.Count);
 
             foreach (var group in groupedLinks)
             {
                 if (ct.IsCancellationRequested)
                 {
+                    logger.LogWarning("Выполнение задачи прервано системой");
                     break;
                 }
 
@@ -45,10 +52,12 @@ public class LinkUpdaterJob(
                 {
                     if (!Uri.TryCreate(representativeLink.Url, UriKind.Absolute, out var uri))
                     {
+                        logger.LogWarning("Пропуск невалидного URL в базе данных: {Url}", representativeLink.Url);
                         continue;
                     }
 
                     var host = uri.Host.ToLowerInvariant().Replace("www.", "");
+                    logger.LogDebug("Начата проверка ресурса {Url} на хосте {Host}", representativeLink.Url, host);
 
                     var (hasUpdate, description, newDate) = host switch
                     {
@@ -59,19 +68,28 @@ public class LinkUpdaterJob(
 
                     if (hasUpdate && description != null && newDate != null)
                     {
+                        logger.LogInformation("Обнаружено обновление для {Url}. Рассылка уведомлений в {ChatCount} чатов",
+                            representativeLink.Url, chatIds.Length);
+
                         await botClient.SendUpdateAsync(
                             new LinkUpdate { Id = representativeLink.Id, Url = representativeLink.Url, Description = description, ChatIds = chatIds },
                             ct
                         );
 
+                        logger.LogDebug("Фиксация времени последнего обновления в базе данных для группы из {Count} записей", group.Count());
                         foreach (var trackedLink in group)
                         {
                             await linkService.UpdateLinkLastUpdatedAsync(trackedLink.Id, newDate.Value, ct);
                         }
                     }
+                    else
+                    {
+                        logger.LogDebug("Обновления для ссылки {Url} не найдены", representativeLink.Url);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
+                    logger.LogWarning("Операция проверки для {Url} была отменена", representativeLink.Url);
                     throw;
                 }
                 catch (HttpRequestException ex)
@@ -90,25 +108,34 @@ public class LinkUpdaterJob(
 
     private async Task<(bool, string?, DateTimeOffset?)> CheckGithubUpdateAsync(TrackedLink link, CancellationToken ct)
     {
+        logger.LogDebug("Запрос данных из GitHub API для репозитория: {Url}", link.Url);
         var response = await githubClient.GetRepositoryAsync(link.Url, ct);
 
-        if (response == null || response.UpdatedAt <= link.LastUpdatedAt)
+        if (response == null)
+        {
+            logger.LogWarning("GitHub API вернул пустой ответ для репозитория {Url}", link.Url);
+            return (false, null, null);
+        }
+
+        if (response.UpdatedAt <= link.LastUpdatedAt)
         {
             return (false, null, null);
         }
 
-        logger.LogInformation("Найдено обновление в GitHub: {Url}", link.Url);
+        logger.LogDebug("Зафиксировано новое время обновления GitHub для {Url}: {NewDate}", link.Url, response.UpdatedAt);
         var desc = $"Появилось обновление в репозитории {response.FullName}!\nВремя обновления: {response.UpdatedAt:f}";
         return (true, desc, response.UpdatedAt);
     }
 
     private async Task<(bool, string?, DateTimeOffset?)> CheckStackOverflowUpdateAsync(TrackedLink link, CancellationToken ct)
     {
+        logger.LogDebug("Запрос данных из StackOverflow API для вопроса: {Url}", link.Url);
         var response = await stackOverflowClient.GetQuestionAsync(link.Url, ct);
         var question = response?.Items.FirstOrDefault();
 
         if (question == null)
         {
+            logger.LogWarning("StackOverflow API не вернул данных по вопросу {Url}", link.Url);
             return (false, null, null);
         }
 
@@ -118,7 +145,7 @@ public class LinkUpdaterJob(
             return (false, null, null);
         }
 
-        logger.LogInformation("Найдено обновление на StackOverflow: {Url}", link.Url);
+        logger.LogDebug("Зафиксировано новое время активности StackOverflow для {Url}: {NewDate}", link.Url, lastActivityDate);
         var desc = $"Обновление в вопросе: {question.Title}!";
         return (true, desc, lastActivityDate);
     }

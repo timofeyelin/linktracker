@@ -2,7 +2,8 @@
 using LinkTracker.Scrapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Testcontainers.PostgreSql;
@@ -13,7 +14,7 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
 {
     private readonly string? _ciConnectionString;
     private readonly PostgreSqlContainer? _dbContainer;
-    private string _accessType = "ORM";
+
 
     public ScrapperTestFactory()
     {
@@ -38,13 +39,28 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
 
         var connectionString = _ciConnectionString ?? _dbContainer?.GetConnectionString();
 
-        var migrationFilePath = Path.Combine(AppContext.BaseDirectory, "migrations", "001-initial-schema.sql");
-        if (File.Exists(migrationFilePath))
+        var migrationsPath = Path.Combine(AppContext.BaseDirectory, "migrations");
+        if (Directory.Exists(migrationsPath))
         {
-            var sql = await File.ReadAllTextAsync(migrationFilePath);
+            var migrationFiles = Directory.GetFiles(migrationsPath, "*.sql").OrderBy(f => f).ToList();
+
+            if (migrationFiles.Count == 0)
+            {
+                throw new Exception($"Папка найдена, но SQL-файлы не обнаружены по пути: {migrationsPath}");
+            }
+
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync();
-            await connection.ExecuteAsync(sql);
+
+            foreach (var filePath in migrationFiles)
+            {
+                var sql = await File.ReadAllTextAsync(filePath);
+                await connection.ExecuteAsync(sql);
+            }
+        }
+        else
+        {
+            throw new DirectoryNotFoundException($"Папка с миграциями не найдена! Проверьте, что файлы копируются в: {migrationsPath}");
         }
     }
 
@@ -60,10 +76,10 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
     {
         var connectionString = _ciConnectionString ?? _dbContainer?.GetConnectionString();
 
-        builder.ConfigureAppConfiguration((context, config) =>
+        if (connectionString != null)
         {
-            config.AddInMemoryCollection(new Dictionary<string, string?> { { "ConnectionStrings:DefaultConnection", connectionString }, { "access-type", _accessType } });
-        });
+            builder.UseSetting("ConnectionStrings:DefaultConnection", connectionString);
+        }
 
         builder.ConfigureServices(services =>
         {
@@ -75,9 +91,15 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
         });
     }
 
-    public ScrapperTestFactory WithAccessType(string accessType)
+    public HttpClient CreateClientWithAccessType(string accessType, Action<IServiceCollection>? configureTestServices = null)
     {
-        _accessType = accessType;
-        return this;
+        return WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("access-type", accessType);
+            if (configureTestServices != null)
+            {
+                builder.ConfigureTestServices(configureTestServices);
+            }
+        }).CreateClient();
     }
 }

@@ -9,17 +9,16 @@ using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using Quartz;
 
 var builder = WebApplication.CreateBuilder(args);
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
-builder.Services.AddDbContext<AppDbContext>(options =>
-{
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-    options.UseNpgsql(connectionString)
-        .UseSnakeCaseNamingConvention();
-});
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+                       ?? throw new InvalidOperationException("Connection string is missing");
+builder.Services.AddNpgsqlDataSource(connectionString);
+
 var accessType = builder.Configuration["access-type"] ?? "SQL";
 
 if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
@@ -30,6 +29,12 @@ if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
 }
 else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
 {
+    builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+    {
+        var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
+        options.UseNpgsql(dataSource)
+            .UseSnakeCaseNamingConvention();
+    });
     builder.Services.AddScoped<ITgChatRepository, OrmTgChatRepository>();
     builder.Services.AddScoped<ILinkRepository, OrmLinkRepository>();
     builder.Services.AddScoped<ITagRepository, OrmTagRepository>();
@@ -111,6 +116,7 @@ builder
 
 builder.Services.AddScoped<ITgChatService, TgChatService>();
 builder.Services.AddScoped<ILinkService, LinkService>();
+builder.Services.AddScoped<ITagService, TagService>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<GlobalExceptionFilter>();

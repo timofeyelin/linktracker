@@ -1,14 +1,12 @@
 ﻿using Dapper;
 using LinkTracker.Scrapper.Core.Abstractions;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace LinkTracker.Scrapper.DataAccess.Sql.Sql;
 
-public class SqlTgChatRepository(IConfiguration configuration) : ITgChatRepository
+public class SqlTgChatRepository(NpgsqlDataSource dataSource, ILogger<SqlTgChatRepository> logger) : ITgChatRepository
 {
-    private readonly string _connectionString = configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string is missing");
-
     public async Task<bool> AddAsync(long chatId, CancellationToken cancellationToken)
     {
         const string sql = """
@@ -17,10 +15,15 @@ public class SqlTgChatRepository(IConfiguration configuration) : ITgChatReposito
                            ON CONFLICT (chat_id) DO NOTHING;
                            """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rowsAffected = await connection.ExecuteAsync(
             new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
         );
+
+        if (rowsAffected == 0)
+        {
+            logger.LogDebug("SQL Insert проигнорирован (ON CONFLICT): чат {ChatId} уже существует в БД", chatId);
+        }
 
         return rowsAffected > 0;
     }
@@ -32,10 +35,15 @@ public class SqlTgChatRepository(IConfiguration configuration) : ITgChatReposito
                            WHERE chat_id = @ChatId;
                            """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rowsAffected = await connection.ExecuteAsync(
             new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
         );
+
+        if (rowsAffected == 0)
+        {
+            logger.LogDebug("SQL Delete не затронул ни одной строки: чат {ChatId} не найден", chatId);
+        }
 
         return rowsAffected > 0;
     }
@@ -48,7 +56,7 @@ public class SqlTgChatRepository(IConfiguration configuration) : ITgChatReposito
                            );
                            """;
 
-        await using var connection = new NpgsqlConnection(_connectionString);
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         return await connection.ExecuteScalarAsync<bool>(
             new CommandDefinition(sql, new { ChatId = chatId }, cancellationToken: cancellationToken)
         );

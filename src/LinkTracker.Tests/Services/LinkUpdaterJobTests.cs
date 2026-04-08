@@ -7,7 +7,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Quartz;
 
-namespace LinkTracker.Tests;
+namespace LinkTracker.Tests.Services;
 
 public class LinkUpdaterJobTests
 {

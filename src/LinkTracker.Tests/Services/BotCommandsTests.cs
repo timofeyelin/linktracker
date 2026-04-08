@@ -7,7 +7,7 @@ using Telegram.Bot;
 using Telegram.Bot.Requests;
 using Telegram.Bot.Types;
 
-namespace LinkTracker.Tests;
+namespace LinkTracker.Tests.Services;
 
 public class BotCommandsTests
 {

@@ -4,7 +4,7 @@ namespace LinkTracker.Scrapper.Core.Abstractions;
 
 public interface ILinkRepository
 {
-    Task<TrackedLink?> AddAsync(long chatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken);
+    Task<TrackedLink?> AddAsync(long chatId, string url, string source, List<string> tags, List<string> filters, CancellationToken cancellationToken);
 
     Task<TrackedLink?> RemoveAsync(long chatId, string url, CancellationToken cancellationToken);
 

@@ -3,23 +3,21 @@ using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.Exceptions;
 using LinkTracker.Scrapper.DataAccess.Orm.Orm.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LinkTracker.Scrapper.DataAccess.Orm.Orm;
 
-public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
+public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository> _logger) : ILinkRepository
 {
-    public async Task<TrackedLink?> AddAsync(long chatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
+    public async Task<TrackedLink?> AddAsync(long chatId, string url, string source, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
         tags ??= [];
         filters ??= [];
-        var source =
-            url.Contains("github.com") ? "github"
-            : url.Contains("stackoverflow.com") ? "stackoverflow"
-            : "other";
 
         var link = await dbContext.Links.FirstOrDefaultAsync(l => l.Url == url, cancellationToken);
         if (link is null)
         {
+            _logger.LogDebug("В системе создается новая уникальная запись ресурса: {Url}", url);
             link = new LinkEntity { Url = url, Source = source };
             dbContext.Links.Add(link);
         }
@@ -28,6 +26,7 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
 
         if (alreadyTracked)
         {
+            _logger.LogWarning("Конфликт: подписка чата {ChatId} на {Url} уже существует в БД", chatId, url);
             throw new LinkAlreadyTrackedException($"Вы уже отслеживаете ссылку {url}");
         }
 
@@ -37,7 +36,6 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         if (tags.Count != 0)
         {
             var lowerTags = tags.Select(t => t.ToLower()).ToList();
-
             var existingTags = await dbContext.Tags.Where(t => t.ChatId == chatId && lowerTags.Contains(t.Name.ToLower())).ToListAsync(cancellationToken);
 
             foreach (var tagName in tags)
@@ -46,6 +44,7 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
 
                 if (tagEntity is null)
                 {
+                    _logger.LogDebug("Для чата {ChatId} создается новый тег в БД: {TagName}", chatId, tagName);
                     tagEntity = new TagEntity { ChatId = chatId, Name = tagName };
                     dbContext.Tags.Add(tagEntity);
                 }
@@ -57,7 +56,6 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
-
         return new TrackedLink
         {
             Id = link.Id,
@@ -75,6 +73,7 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
 
         if (subscription is null)
         {
+            _logger.LogDebug("Запись подписки чата {ChatId} на {Url} не найдена для удаления", chatId, url);
             return null;
         }
 
@@ -83,14 +82,15 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
         dbContext.Subscriptions.Remove(subscription);
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        _logger.LogDebug("Подписка {ChatId} на {Url} физически удалена из базы данных", chatId, url);
         return trackedLink;
     }
 
     public async Task<List<TrackedLink>> GetAllByChatIdAsync(long chatId, string[]? tags, int limit, int offset, CancellationToken cancellationToken)
     {
-        var query = dbContext.Subscriptions
-            .Include(s => s.Link)
-            .Where(s => s.ChatId == chatId);
+        _logger.LogDebug("Формирование SQL-запроса подписок для чата {ChatId}. Смещение: {Offset}, Лимит: {Limit}", chatId, offset, limit);
+
+        var query = dbContext.Subscriptions.Include(s => s.Link).Where(s => s.ChatId == chatId);
 
         if (tags is not { Length: > 0 })
         {
@@ -104,6 +104,7 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
                     ChatId = s.ChatId,
                     Url = s.Link.Url,
                     Filters = s.Filters,
+                    Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
                     LastUpdatedAt = s.Link.LastObservedUpdateAt
                 })
                 .ToListAsync(cancellationToken);
@@ -136,18 +137,35 @@ public class OrmLinkRepository(AppDbContext dbContext) : ILinkRepository
 
     public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
+        _logger.LogDebug("Массовое чтение подписок из БД. Offset: {Offset}, Limit: {Limit}", offset, limit);
         return await dbContext
-            .Subscriptions
-            .Include(s => s.Link)
-            .OrderBy(s => s.Link.Id)
+            .Subscriptions.OrderBy(s => s.Link.Id)
+            .ThenBy(s => s.Id)
             .Skip(offset)
             .Take(limit)
-            .Select(s => new TrackedLink { Id = s.Link.Id, ChatId = s.ChatId, Url = s.Link.Url, LastUpdatedAt = s.Link.LastObservedUpdateAt })
+            .Select(s => new TrackedLink
+            {
+                Id = s.Link.Id,
+                ChatId = s.ChatId,
+                Url = s.Link.Url,
+                Filters = s.Filters,
+                Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
+                LastUpdatedAt = s.Link.LastObservedUpdateAt
+            })
             .ToListAsync(cancellationToken);
     }
 
     public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
-        await dbContext.Links.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastObservedUpdateAt, newUpdatedAt).SetProperty(l => l.LastCheckedAt, DateTimeOffset.UtcNow), cancellationToken);
+        var rowsAffected = await dbContext.Links.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastObservedUpdateAt, newUpdatedAt).SetProperty(l => l.LastCheckedAt, DateTimeOffset.UtcNow), cancellationToken);
+
+        if (rowsAffected == 0)
+        {
+            _logger.LogWarning("Команда обновления выполнена, но запись ссылки с ID {LinkId} не найдена в БД", id);
+        }
+        else
+        {
+            _logger.LogDebug("Успешное прямое обновление метаданных ссылки ID {LinkId} в базе данных", id);
+        }
     }
 }

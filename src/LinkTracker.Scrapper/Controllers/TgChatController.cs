@@ -9,9 +9,7 @@ namespace LinkTracker.Scrapper.Controllers;
 public class TgChatController(ITgChatService chatService, ILogger<TgChatController> logger) : ControllerBase
 {
     [HttpPost("{chatId}")]
-    public async Task<IActionResult> RegisterChat(
-        [Required] long chatId,
-        CancellationToken ct)
+    public async Task<IActionResult> RegisterChat([Required] long chatId, CancellationToken ct)
     {
         logger.LogInformation("Начата регистрация нового чата {ChatId}", chatId);
 
@@ -22,9 +20,7 @@ public class TgChatController(ITgChatService chatService, ILogger<TgChatControll
     }
 
     [HttpDelete("{chatId}")]
-    public async Task<IActionResult> DeleteChat(
-        [Required] long chatId,
-        CancellationToken ct)
+    public async Task<IActionResult> DeleteChat([Required] long chatId, CancellationToken ct)
     {
         logger.LogInformation("Начато удаление чата {ChatId}", chatId);
 

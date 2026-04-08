@@ -13,8 +13,7 @@ public class UpdatesController(NotificationQueue queue, ILogger<UpdatesControlle
     [HttpPost]
     public async Task<IActionResult> ProcessUpdate([FromBody] [Required] LinkUpdate updateRequest, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Получено обновление для ссылки {Url}. Количество целевых чатов для рассылки: {Count}",
-            updateRequest.Url, updateRequest.ChatIds.Length);
+        logger.LogInformation("Получено обновление для ссылки {Url}. Количество целевых чатов для рассылки: {Count}", updateRequest.Url, updateRequest.ChatIds.Length);
 
         var safeUrl = WebUtility.HtmlEncode(updateRequest.Url);
         var safeDescription = WebUtility.HtmlEncode(updateRequest.Description);

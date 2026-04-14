@@ -47,17 +47,31 @@ else
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
 builder.Services.Configure<StackOverflowOptions>(builder.Configuration.GetSection("StackOverflowOptions"));
 builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));
-builder.Services.Configure<SchedulerOptions>(builder.Configuration.GetSection("Scheduler"));
+builder.Services.AddOptions<SchedulerOptions>()
+    .Bind(builder.Configuration.GetSection("Scheduler"))
+    .ValidateDataAnnotations()
+    .Validate(options => options.Interval > TimeSpan.Zero, "Scheduler.Interval must be greater than zero.")
+    .ValidateOnStart();
 builder.Services.AddQuartz(q =>
 {
-    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>();
-    var interval = schedulerOptions?.Interval ?? TimeSpan.FromSeconds(10);
+    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>() ?? new SchedulerOptions();
+
+    if (schedulerOptions.Interval <= TimeSpan.Zero)
+    {
+        throw new InvalidOperationException("Scheduler.Interval must be greater than zero.");
+    }
+
+    if (schedulerOptions.BatchSize is < 50 or > 500)
+    {
+        throw new InvalidOperationException("Scheduler.BatchSize must be in range [50, 500].");
+    }
 
     var jobKey = new JobKey(nameof(LinkUpdaterJob));
 
     q.AddJob<LinkUpdaterJob>(opts => opts.WithIdentity(jobKey));
 
-    q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger").WithSimpleSchedule(x => x.WithInterval(interval).RepeatForever()));
+    q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger")
+        .WithSimpleSchedule(x => x.WithInterval(schedulerOptions.Interval).RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder

@@ -1,8 +1,10 @@
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.DTO;
+using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Services;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Quartz;
@@ -35,7 +37,8 @@ public class LinkUpdaterJobTests
             _linkServiceMock,
             _githubClientMock,
             _stackOverflowClientMock,
-            _botClientMock);
+            _botClientMock,
+            Options.Create(new SchedulerOptions { BatchSize = 50, Interval = TimeSpan.FromSeconds(10) }));
     }
 
     [Fact]

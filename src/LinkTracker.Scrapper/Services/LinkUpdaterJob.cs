@@ -1,6 +1,8 @@
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.DTO;
+using LinkTracker.Scrapper.Options;
+using Microsoft.Extensions.Options;
 using Quartz;
 
 namespace LinkTracker.Scrapper.Services;
@@ -11,13 +13,16 @@ public class LinkUpdaterJob(
     ILinkService linkService,
     IGithubClient githubClient,
     IStackOverflowClient stackOverflowClient,
-    IBotClient botClient)
+    IBotClient botClient,
+    IOptions<SchedulerOptions> schedulerOptions)
     : IJob
 {
+    private readonly int _batchSize = schedulerOptions.Value.BatchSize;
+
     public async Task Execute(IJobExecutionContext context)
     {
         var ct = context.CancellationToken;
-        var limit = 50;
+        var limit = _batchSize;
         var offset = 0;
 
         logger.LogDebug("Запуск фоновой задачи обновления ссылок. Размер страницы: {Limit}", limit);

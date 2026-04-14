@@ -13,7 +13,7 @@ public class LinkUpdaterJob(
     ILinkService linkService,
     IGithubClient githubClient,
     IStackOverflowClient stackOverflowClient,
-    IBotClient botClient,
+    IMessageSender messageSender,
     IOptions<SchedulerOptions> schedulerOptions)
     : IJob
 {
@@ -76,7 +76,7 @@ public class LinkUpdaterJob(
                         logger.LogInformation("Обнаружено обновление для {Url}. Рассылка уведомлений в {ChatCount} чатов",
                             representativeLink.Url, chatIds.Length);
 
-                        await botClient.SendUpdateAsync(
+                        await messageSender.SendAsync(
                             new LinkUpdate { Id = representativeLink.Id, Url = representativeLink.Url, Description = description, ChatIds = chatIds },
                             ct
                         );

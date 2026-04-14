@@ -109,7 +109,8 @@ builder
         }
     )
     .AddStandardResilienceHandler();
-;
+
+builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
 builder
     .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
         {

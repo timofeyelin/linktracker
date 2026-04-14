@@ -13,7 +13,7 @@ namespace LinkTracker.Tests.Services;
 
 public class LinkUpdaterJobTests
 {
-    private readonly IBotClient _botClientMock;
+    private readonly IMessageSender _messageSenderMock;
     private readonly IJobExecutionContext _contextMock;
     private readonly IGithubClient _githubClientMock;
     private readonly LinkUpdaterJob _job;
@@ -27,7 +27,7 @@ public class LinkUpdaterJobTests
         _linkServiceMock = Substitute.For<ILinkService>();
         _githubClientMock = Substitute.For<IGithubClient>();
         _stackOverflowClientMock = Substitute.For<IStackOverflowClient>();
-        _botClientMock = Substitute.For<IBotClient>();
+        _messageSenderMock = Substitute.For<IMessageSender>();
         _contextMock = Substitute.For<IJobExecutionContext>();
 
         _contextMock.CancellationToken.Returns(CancellationToken.None);
@@ -37,7 +37,7 @@ public class LinkUpdaterJobTests
             _linkServiceMock,
             _githubClientMock,
             _stackOverflowClientMock,
-            _botClientMock,
+            _messageSenderMock,
             Options.Create(new SchedulerOptions { BatchSize = 50, Interval = TimeSpan.FromSeconds(10) }));
     }
 
@@ -64,11 +64,11 @@ public class LinkUpdaterJobTests
         await _job.Execute(_contextMock);
 
 
-        await _botClientMock.Received(1).SendUpdateAsync(
+        await _messageSenderMock.Received(1).SendAsync(
             Arg.Any<LinkUpdate>(),
             Arg.Any<CancellationToken>());
 
-        await _botClientMock.Received().SendUpdateAsync(
+        await _messageSenderMock.Received().SendAsync(
             Arg.Is<LinkUpdate>(u => u.ChatIds.Contains(111) && !u.ChatIds.Contains(222)),
             Arg.Any<CancellationToken>());
     }
@@ -97,7 +97,7 @@ public class LinkUpdaterJobTests
 
         Assert.Null(exception);
 
-        await _botClientMock.Received(1).SendUpdateAsync(
+        await _messageSenderMock.Received(1).SendAsync(
             Arg.Is<LinkUpdate>(u => u.ChatIds.Contains(222)),
             Arg.Any<CancellationToken>());
     }

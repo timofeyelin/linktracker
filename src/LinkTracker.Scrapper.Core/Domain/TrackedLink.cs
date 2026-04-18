@@ -7,5 +7,6 @@ public class TrackedLink
     public string Url { get; set; } = string.Empty;
     public List<string> Tags { get; set; } = [];
     public List<string> Filters { get; set; } = [];
-    public DateTimeOffset LastUpdatedAt { get; set; }
+    public DateTimeOffset? LastUpdatedAt { get; set; }
+    public DateTimeOffset? LastCheckedAt { get; set; }
 }

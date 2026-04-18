@@ -50,28 +50,23 @@ builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("B
 builder.Services.AddOptions<SchedulerOptions>()
     .Bind(builder.Configuration.GetSection("Scheduler"))
     .ValidateDataAnnotations()
-    .Validate(options => options.Interval > TimeSpan.Zero, "Scheduler.Interval must be greater than zero.")
+    .Validate(options => options.Interval > TimeSpan.Zero, "Интервал должен быть больше 0")
+    .Validate(options => options.ExpirationTime > TimeSpan.Zero, "ExpirationTime должен быть больше 0")
     .ValidateOnStart();
 builder.Services.AddQuartz(q =>
 {
-    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>() ?? new SchedulerOptions();
-
-    if (schedulerOptions.Interval <= TimeSpan.Zero)
-    {
-        throw new InvalidOperationException("Scheduler.Interval must be greater than zero.");
-    }
-
-    if (schedulerOptions.BatchSize is < 50 or > 500)
-    {
-        throw new InvalidOperationException("Scheduler.BatchSize must be in range [50, 500].");
-    }
+    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>()
+                           ?? new SchedulerOptions();
 
     var jobKey = new JobKey(nameof(LinkUpdaterJob));
-
     q.AddJob<LinkUpdaterJob>(opts => opts.WithIdentity(jobKey));
 
-    q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger")
-        .WithSimpleSchedule(x => x.WithInterval(schedulerOptions.Interval).RepeatForever()));
+    q.AddTrigger(opts => opts
+        .ForJob(jobKey)
+        .WithIdentity($"{nameof(LinkUpdaterJob)}-trigger")
+        .WithSimpleSchedule(x => x
+            .WithInterval(schedulerOptions.Interval)
+            .RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder
@@ -111,6 +106,8 @@ builder
     .AddStandardResilienceHandler();
 
 builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
+builder.Services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
+builder.Services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
 builder
     .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
         {

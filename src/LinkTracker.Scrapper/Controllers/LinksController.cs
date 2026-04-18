@@ -10,7 +10,7 @@ namespace LinkTracker.Scrapper.Controllers;
 public class LinksController(ILinkService linkService, ILogger<LinksController> logger) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<ListLinksResponse>> GetLinks([FromHeader(Name = "Tg-Chat-Id")][Required] long chatId, [FromQuery] string[]? tags, [FromQuery][Range(1, 100)] int limit = 100, [FromQuery][Range(0, int.MaxValue)] int offset = 0, CancellationToken ct = default)
+    public async Task<ActionResult<ListLinksResponse>> GetLinks([FromHeader(Name = "Tg-Chat-Id")] [Required] long chatId, [FromQuery] string[]? tags, [FromQuery] [Range(1, 100)] int limit = 100, [FromQuery] [Range(0, int.MaxValue)] int offset = 0, CancellationToken ct = default)
     {
         logger.LogInformation("Запрос списка ссылок для чата {ChatId}. Теги: {Tags}, Limit: {Limit}, Offset: {Offset}", chatId, tags ?? [], limit, offset);
 
@@ -19,15 +19,9 @@ public class LinksController(ILinkService linkService, ILogger<LinksController> 
         var response = new ListLinksResponse
         {
             Links = links
-                .Select(l => new LinkResponse
-                {
-                    Id = l.Id,
-                    Url = l.Url,
-                    Tags = l.Tags,
-                    Filters = l.Filters,
-                })
+                .Select(l => new LinkResponse { Id = l.Id, Url = l.Url, Tags = l.Tags, Filters = l.Filters })
                 .ToList(),
-            Size = links.Count,
+            Size = links.Count
         };
 
         logger.LogInformation("Для чата {ChatId} найдено {Count} ссылок", chatId, links.Count);
@@ -35,45 +29,33 @@ public class LinksController(ILinkService linkService, ILogger<LinksController> 
     }
 
     [HttpPost]
-    public async Task<ActionResult<LinkResponse>> AddLink([FromHeader(Name = "Tg-Chat-Id")][Required] long chatId, [FromBody][Required] AddLinkRequest request, CancellationToken ct)
+    public async Task<ActionResult<LinkResponse>> AddLink([FromHeader(Name = "Tg-Chat-Id")] [Required] long chatId, [FromBody] [Required] AddLinkRequest request, CancellationToken ct)
     {
         logger.LogInformation("Запрос на добавление ссылки {Url} для чата {ChatId}. Теги: {Tags}", request.Link, chatId, request.Tags);
 
         var addedLink = await linkService.AddLinkAsync(chatId, request.Link, request.Tags, request.Filters, ct);
 
-        var response = new LinkResponse
-        {
-            Id = addedLink!.Id,
-            Url = addedLink.Url,
-            Tags = addedLink.Tags,
-            Filters = addedLink.Filters,
-        };
+        var response = new LinkResponse { Id = addedLink!.Id, Url = addedLink.Url, Tags = addedLink.Tags, Filters = addedLink.Filters };
 
         logger.LogInformation("Ссылка {Url} успешно добавлена для чата {ChatId}. Присвоен ID: {LinkId}", addedLink.Url, chatId, addedLink.Id);
         return Ok(response);
     }
 
     [HttpDelete]
-    public async Task<ActionResult<LinkResponse>> RemoveLink([FromHeader(Name = "Tg-Chat-Id")][Required] long chatId, [FromBody][Required] RemoveLinkRequest request, CancellationToken ct)
+    public async Task<ActionResult<LinkResponse>> RemoveLink([FromHeader(Name = "Tg-Chat-Id")] [Required] long chatId, [FromBody] [Required] RemoveLinkRequest request, CancellationToken ct)
     {
         logger.LogInformation("Запрос на удаление ссылки {Url} из отслеживания для чата {ChatId}", request.Link, chatId);
 
         var removedLink = await linkService.RemoveLinkAsync(chatId, request.Link, ct);
 
-        var response = new LinkResponse
-        {
-            Id = removedLink!.Id,
-            Url = removedLink.Url,
-            Tags = removedLink.Tags,
-            Filters = removedLink.Filters,
-        };
+        var response = new LinkResponse { Id = removedLink!.Id, Url = removedLink.Url, Tags = removedLink.Tags, Filters = removedLink.Filters };
 
         logger.LogInformation("Ссылка {Url} успешно удалена для чата {ChatId}", removedLink.Url, chatId);
         return Ok(response);
     }
 
     [HttpGet("check")]
-    public async Task<ActionResult<bool>> CheckLinkExists([FromHeader(Name = "Tg-Chat-Id")][Required] long chatId, [FromQuery][Required][Url] string url, CancellationToken ct)
+    public async Task<ActionResult<bool>> CheckLinkExists([FromHeader(Name = "Tg-Chat-Id")] [Required] long chatId, [FromQuery] [Required] [Url] string url, CancellationToken ct)
     {
         logger.LogInformation("Проверка существования ссылки {Url} для чата {ChatId}", url, chatId);
 

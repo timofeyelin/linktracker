@@ -26,6 +26,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<LinkEntity>(entity =>
         {
             entity.HasIndex(e => e.Url).IsUnique();
+
+
+            entity.HasIndex(e => e.LastCheckedAt).HasDatabaseName("ix_links_last_checked");
+
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .ValueGeneratedOnAdd();
@@ -43,10 +47,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<TagEntity>(entity =>
         {
             entity.HasIndex(e => new { e.Id, e.ChatId }).IsUnique();
-
-            entity.HasIndex(e => new { e.ChatId, e.Name })
-                .IsUnique()
-                .HasDatabaseName("ix_tags_chat_name_lower");
             entity.Property(e => e.CreatedAt)
                 .HasDefaultValueSql("now()")
                 .ValueGeneratedOnAdd();

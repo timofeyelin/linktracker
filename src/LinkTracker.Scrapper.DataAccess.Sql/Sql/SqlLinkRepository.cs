@@ -1,6 +1,8 @@
-﻿using Dapper;
+﻿using System.Text.Json;
+using Dapper;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
+using LinkTracker.Scrapper.Core.DTO;
 using LinkTracker.Scrapper.Core.Exceptions;
 using Microsoft.Extensions.Logging;
 using Npgsql;
@@ -127,25 +129,23 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        var dto = await connection.QuerySingleOrDefaultAsync<TrackedLinkDto>(
-            new CommandDefinition(sql, new { ChatId = chatId, Url = url }, cancellationToken: cancellationToken)
-        );
+        var dto = await connection.QuerySingleOrDefaultAsync<TrackedLinkDto>(new CommandDefinition(sql, new { ChatId = chatId, Url = url }, cancellationToken: cancellationToken));
 
-        if (dto is null)
+        if (dto is not null)
         {
-            logger.LogDebug("SQL Delete не затронул ни одной строки: подписка чата {ChatId} на {Url} не найдена", chatId, url);
-            return null;
+            return new TrackedLink
+            {
+                Id = dto.Id,
+                ChatId = dto.ChatId,
+                Url = dto.Url,
+                Filters = dto.Filters?.ToList() ?? [],
+                Tags = dto.Tags?.ToList() ?? [],
+                LastUpdatedAt = dto.LastUpdatedAt
+            };
         }
 
-        return new TrackedLink
-        {
-            Id = dto.Id,
-            ChatId = dto.ChatId,
-            Url = dto.Url,
-            Filters = dto.Filters?.ToList() ?? [],
-            Tags = dto.Tags?.ToList() ?? [],
-            LastUpdatedAt = dto.LastUpdatedAt
-        };
+        logger.LogDebug("SQL Delete не затронул ни одной строки: подписка чата {ChatId} на {Url} не найдена", chatId, url);
+        return null;
     }
 
     public async Task<List<TrackedLink>> GetAllByChatIdAsync(long chatId, string[]? tags, int limit, int offset, CancellationToken cancellationToken)
@@ -190,20 +190,24 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        var dto = await connection.QueryAsync<TrackedLinkDto>(new CommandDefinition(
-            sql,
-            new { ChatId = chatId, Limit = limit, Offset = offset, Tags = tags ?? [] },
-            cancellationToken: cancellationToken));
+        var dto = await connection.QueryAsync<TrackedLinkDto>(
+            new CommandDefinition(
+                sql,
+                new { ChatId = chatId, Limit = limit, Offset = offset, Tags = tags ?? [] },
+                cancellationToken: cancellationToken
+            )
+        );
 
         return dto.Select(d => new TrackedLink
-        {
-            Id = d.Id,
-            ChatId = d.ChatId,
-            Url = d.Url,
-            Filters = d.Filters?.ToList() ?? [],
-            Tags = d.Tags?.ToList() ?? [],
-            LastUpdatedAt = d.LastUpdatedAt
-        }).ToList();
+            {
+                Id = d.Id,
+                ChatId = d.ChatId,
+                Url = d.Url,
+                Filters = d.Filters?.ToList() ?? [],
+                Tags = d.Tags?.ToList() ?? [],
+                LastUpdatedAt = d.LastUpdatedAt
+            })
+            .ToList();
     }
 
     public async Task<bool> ExistsAsync(long chatId, string url, CancellationToken cancellationToken)
@@ -223,14 +227,15 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
     public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
-                           SELECT 
+                           SELECT
                                l.id,
-                               s.chat_id, 
-                               l.url, 
+                               s.chat_id,
+                               l.url,
                                s.filters,
                                l.last_observed_update_at AS last_updated_at,
+                               l.last_checked_at,
                                ARRAY(
-                                   SELECT t.name 
+                                   SELECT t.name
                                    FROM subscription_tags st
                                    JOIN tags t ON st.tag_id = t.id
                                    WHERE st.subscription_id = s.id
@@ -243,26 +248,76 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
-        var dto = await connection.QueryAsync<TrackedLinkDto>(new CommandDefinition(
-            sql,
-            new { Limit = limit, Offset = offset },
-            cancellationToken: cancellationToken));
+        var dto = await connection.QueryAsync<TrackedLinkDto>(new CommandDefinition(sql, new { Limit = limit, Offset = offset }, cancellationToken: cancellationToken));
 
         return dto.Select(d => new TrackedLink
-        {
-            Id = d.Id,
-            ChatId = d.ChatId,
-            Url = d.Url,
-            Filters = d.Filters?.ToList() ?? [],
-            Tags = d.Tags?.ToList() ?? [],
-            LastUpdatedAt = d.LastUpdatedAt
-        }).ToList();
+            {
+                Id = d.Id,
+                ChatId = d.ChatId,
+                Url = d.Url,
+                Filters = d.Filters?.ToList() ?? [],
+                Tags = d.Tags?.ToList() ?? [],
+                LastUpdatedAt = d.LastUpdatedAt,
+                LastCheckedAt = d.LastCheckedAt
+            })
+            .ToList();
+    }
+
+    public async Task<List<LinkForUpdate>> GetLinksForUpdateAsync(int batchSize, TimeSpan expirationTime, CancellationToken cancellationToken)
+    {
+        const string sql = """
+                           WITH links_for_update AS (
+                               SELECT id
+                               FROM links
+                               WHERE (last_checked_at IS NULL OR last_checked_at <= now() - @ExpirationTime)
+                                   AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
+                               ORDER BY last_checked_at ASC NULLS FIRST, id ASC
+                               LIMIT @BatchSize
+                               FOR UPDATE SKIP LOCKED
+                           ),
+                           reserved_links AS (
+                               UPDATE links l
+                               SET last_checked_at = now()
+                               FROM links_for_update u
+                               WHERE l.id = u.id
+                               RETURNING l.id, l.url, l.last_observed_update_at
+                           )
+                           SELECT
+                                u.id AS Id,
+                                u.url AS Url,
+                                u.last_observed_update_at AS LastUpdatedAt,
+                                jsonb_agg(
+                                    jsonb_build_object(
+                                        'chat_id', s.chat_id,
+                                        'filters', s.filters,
+                                        'tags', COALESCE((
+                                            SELECT array_to_json(array_agg(t.name))::jsonb
+                                            FROM subscription_tags st
+                                            JOIN tags t ON st.tag_id = t.id
+                                            WHERE st.subscription_id = s.id
+                                        ), '[]'::jsonb)
+                                    )
+                                ) AS SubscriptionsJson
+                           FROM reserved_links u
+                           INNER JOIN subscriptions s ON s.link_id = u.id
+                           GROUP BY u.id, u.url, u.last_observed_update_at;
+                           """;
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+
+        var dbResult = await connection.QueryAsync<TrackedLinkDbDto>(new CommandDefinition(sql, new { BatchSize = batchSize, ExpirationTime = expirationTime }, cancellationToken: cancellationToken));
+
+        var groupedLinks = dbResult
+            .Select(row => new LinkForUpdate { Id = row.Id, Url = row.Url, LastUpdatedAt = row.LastUpdatedAt, Subscriptions = JsonSerializer.Deserialize<List<SubscriptionJsonDto>>(row.SubscriptionsJson) ?? [] })
+            .ToList();
+
+        return groupedLinks;
     }
 
     public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
         const string sql = """
-                           UPDATE links 
+                           UPDATE links
                            SET last_observed_update_at = @NewUpdatedAt,
                                last_checked_at = now()
                            WHERE id = @Id;
@@ -277,6 +332,59 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
         }
     }
 
+    public async Task UpdateLinkCheckedAtAsync(long id, DateTimeOffset checkedAt, CancellationToken cancellationToken)
+    {
+        const string sql = """
+                           UPDATE links
+                           SET last_checked_at = @CheckedAt
+                           WHERE id = @Id;
+                           """;
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rowsAffected = await connection.ExecuteAsync(new CommandDefinition(sql, new { Id = id, CheckedAt = checkedAt }, cancellationToken: cancellationToken));
+
+        if (rowsAffected == 0)
+        {
+            logger.LogWarning("SQL Update проигнорирован: запись ссылки с ID {LinkId} отсутствует", id);
+        }
+    }
+
+    public async Task UpdateLinksCheckedAtAsync(IReadOnlyCollection<long> ids, DateTimeOffset checkedAt, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        const string sql = """
+                           UPDATE links
+                           SET last_checked_at = @CheckedAt
+                           WHERE id = ANY(@Ids);
+                           """;
+
+        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        var rowsAffected = await connection.ExecuteAsync(new CommandDefinition(sql, new { CheckedAt = checkedAt, Ids = ids.ToArray() }, cancellationToken: cancellationToken));
+
+        if (rowsAffected == 0)
+        {
+            logger.LogWarning("Пакетный SQL Update проигнорирован: не найдено ссылок для обновления");
+        }
+        else
+        {
+            logger.LogDebug("Пакетный SQL Update last_checked_at выполнен для {RowsAffected} ссылок", rowsAffected);
+        }
+    }
+
+    // Используется Dapper в методе GetLinksForUpdateAsync
+    public class TrackedLinkDbDto
+    {
+        public long Id { get; init; }
+        public string Url { get; init; } = null!;
+        public DateTimeOffset? LastUpdatedAt { get; init; }
+        public string SubscriptionsJson { get; init; } = null!;
+    }
+
+    // Используется Dapper в методах RemoveAsync, GetAllByChatIdAsync, GetAllLinksAsync
     private record TrackedLinkDto
     {
         public long Id { get; init; }
@@ -285,5 +393,6 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
         public string[] Filters { get; init; } = [];
         public string[] Tags { get; init; } = [];
         public DateTimeOffset LastUpdatedAt { get; init; }
+        public DateTimeOffset? LastCheckedAt { get; init; }
     }
 }

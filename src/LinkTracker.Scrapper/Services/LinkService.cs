@@ -1,5 +1,6 @@
 ﻿using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
+using LinkTracker.Scrapper.Core.DTO;
 using LinkTracker.Scrapper.Core.Exceptions;
 
 namespace LinkTracker.Scrapper.Services;
@@ -103,6 +104,42 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
         await linkRepository.UpdateLinkLastUpdatedAsync(id, newUpdatedAt, cancellationToken);
 
         logger.LogDebug("Время проверки для ссылки {LinkId} успешно обновлено", id);
+    }
+
+    public async Task UpdateLinkCheckedAtAsync(long id, DateTimeOffset checkedAt, CancellationToken cancellationToken)
+    {
+        logger.LogDebug("Обновление last_checked_at для ссылки {LinkId}. Значение: {CheckedAt}",
+            id, checkedAt);
+
+        await linkRepository.UpdateLinkCheckedAtAsync(id, checkedAt, cancellationToken);
+
+        logger.LogDebug("Last_checked_at для ссылки {LinkId} успешно обновлено", id);
+    }
+
+    public async Task UpdateLinksCheckedAtAsync(IReadOnlyCollection<long> ids, DateTimeOffset checkedAt, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0)
+        {
+            return;
+        }
+
+        var uniqueIds = ids.Distinct().ToArray();
+        logger.LogDebug("Пакетное обновление last_checked_at для {Count} ссылок. Значение: {CheckedAt}", uniqueIds.Length, checkedAt);
+
+        await linkRepository.UpdateLinksCheckedAtAsync(uniqueIds, checkedAt, cancellationToken);
+
+        logger.LogDebug("Пакетное обновление last_checked_at завершено для {Count} ссылок", uniqueIds.Length);
+    }
+
+    public async Task<List<LinkForUpdate>> GetLinksForUpdateAsync(int batchSize, TimeSpan expirationTime, CancellationToken cancellationToken)
+    {
+        logger.LogDebug("Запрос ссылок для обновления. BatchSize: {BatchSize}, ExpirationTime: {ExpirationTime}",
+            batchSize, expirationTime);
+
+        var links = await linkRepository.GetLinksForUpdateAsync(batchSize, expirationTime, cancellationToken);
+
+        logger.LogDebug("Получено {Count} ссылок, требующих проверки", links.Count);
+        return links;
     }
 
     public async Task<bool> CheckLinkExistsAsync(long chatId, string url, CancellationToken cancellationToken)

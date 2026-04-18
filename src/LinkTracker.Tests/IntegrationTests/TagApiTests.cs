@@ -68,6 +68,29 @@ public class TagApiTests(ScrapperTestFactory factory)
     [Theory]
     [InlineData("ORM")]
     [InlineData("SQL")]
+    public async Task GetAllTags_Pagination_ShouldReturnCorrectPage(string accessType)
+    {
+        var client = GetClient(accessType);
+        var chatId = await CreateChatAndGetId(client);
+
+        for (var i = 1; i <= 5; i++)
+        {
+            (await client.PostAsJsonAsync($"/tg-chat/{chatId}/tags", new AddTagRequest { Name = $"tag{i}" })).EnsureSuccessStatusCode();
+        }
+
+        var response = await client.GetAsync($"/tg-chat/{chatId}/tags?limit=2&offset=2");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var tags = await response.Content.ReadFromJsonAsync<List<string>>();
+        Assert.NotNull(tags);
+        Assert.Equal(2, tags.Count);
+        Assert.Contains("tag3", tags);
+        Assert.Contains("tag4", tags);
+    }
+
+    [Theory]
+    [InlineData("ORM")]
+    [InlineData("SQL")]
     public async Task AddTag_ShouldReturnCreated(string accessType)
     {
         var client = GetClient(accessType);

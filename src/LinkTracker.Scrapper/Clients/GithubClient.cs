@@ -52,4 +52,45 @@ public class GithubClient(HttpClient httpClient, ILogger<GithubClient> logger) :
 
         return result;
     }
+
+    public async Task<IReadOnlyList<GithubIssueResponse>> GetIssuesAsync(string url, DateTimeOffset? since, CancellationToken cancellationToken = default)
+    {
+        logger.LogDebug("Запрос списка Issues/PR для репозитория: {Url}", url);
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            logger.LogWarning("Передан невалидный формат URL: {Url}", url);
+            return [];
+        }
+
+        var segments = uri.AbsolutePath.Trim('/').Split('/');
+        if (segments.Length < 2)
+        {
+            logger.LogWarning("В пути URL отсутствуют данные владельца и репозитория: {Path}", uri.AbsolutePath);
+            return [];
+        }
+
+        var owner = segments[0];
+        var repo = segments[1];
+
+        var sinceParam = since?.ToString("o") ?? DateTimeOffset.UtcNow.AddDays(-1).ToString("o");
+        var apiUrl = $"/repos/{owner}/{repo}/issues?state=all&since={Uri.EscapeDataString(sinceParam)}";
+        logger.LogDebug("Запрос Issues/PR через GitHub API: {ApiUrl}", apiUrl);
+
+        var response = await httpClient.GetAsync(apiUrl, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            logger.LogInformation("Репозиторий {Owner}/{Repo} не найден", owner, repo);
+            return [];
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        var issues = await response.Content.ReadFromJsonAsync<List<GithubIssueResponse>>(JsonOptions, cancellationToken) ?? [];
+
+        logger.LogInformation("Получено {Count} событий (Issues + PR) для {Owner}/{Repo}", issues.Count, owner, repo);
+
+        return issues;
+    }
 }

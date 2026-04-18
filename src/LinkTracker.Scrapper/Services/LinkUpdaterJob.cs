@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.DTO;
@@ -8,150 +9,94 @@ using Quartz;
 namespace LinkTracker.Scrapper.Services;
 
 [DisallowConcurrentExecution]
-public class LinkUpdaterJob(
-    ILogger<LinkUpdaterJob> logger,
-    ILinkService linkService,
-    IGithubClient githubClient,
-    IStackOverflowClient stackOverflowClient,
-    IMessageSender messageSender,
-    IOptions<SchedulerOptions> schedulerOptions)
-    : IJob
+public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory scopeFactory, IOptions<SchedulerOptions> schedulerOptions) : IJob
 {
     private readonly int _batchSize = schedulerOptions.Value.BatchSize;
+    private readonly TimeSpan _expirationTime = schedulerOptions.Value.ExpirationTime;
+    private readonly int _threads = schedulerOptions.Value.ParallelThreads;
 
     public async Task Execute(IJobExecutionContext context)
     {
         var ct = context.CancellationToken;
-        var limit = _batchSize;
-        var offset = 0;
+        using var mainScope = scopeFactory.CreateScope();
+        var mainLinkService = mainScope.ServiceProvider.GetRequiredService<ILinkService>();
+        var mainMessageSender = mainScope.ServiceProvider.GetRequiredService<IMessageSender>();
 
-        logger.LogDebug("Запуск фоновой задачи обновления ссылок. Размер страницы: {Limit}", limit);
-
-        while (!ct.IsCancellationRequested)
+        var links = await mainLinkService.GetLinksForUpdateAsync(_batchSize, _expirationTime, ct);
+        if (links.Count == 0)
         {
-            logger.LogDebug("Загрузка порции ссылок из базы данных. Offset: {Offset}", offset);
-            var allLinks = await linkService.GetAllLinksAsync(limit, offset, ct);
+            return;
+        }
 
-            if (allLinks.Count == 0)
+        var failedLinks = new ConcurrentBag<(string Url, long[] ChatIds)>();
+        var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = _threads, CancellationToken = ct };
+
+        await Parallel.ForEachAsync(
+            links,
+            parallelOptions,
+            async (link, token) =>
             {
-                logger.LogDebug("Список ссылок для обновления исчерпан. Обработка завершена");
-                break;
-            }
+                var allChatIds = link.Subscriptions.Select(x => x.ChatId).Distinct().ToArray();
 
-            var groupedLinks = allLinks.GroupBy(link => link.Url).ToList();
-            logger.LogDebug("Загружено {Count} записей. Сформировано {GroupCount} уникальных групп для проверки",
-                allLinks.Count, groupedLinks.Count);
-
-            foreach (var group in groupedLinks)
-            {
-                if (ct.IsCancellationRequested)
-                {
-                    logger.LogWarning("Выполнение задачи прервано системой");
-                    break;
-                }
-
-                var representativeLink = group.First();
-                var chatIds = group.Select(x => x.ChatId).Distinct().ToArray();
+                using var threadScope = scopeFactory.CreateScope();
+                var linkService = threadScope.ServiceProvider.GetRequiredService<ILinkService>();
+                var messageSender = threadScope.ServiceProvider.GetRequiredService<IMessageSender>();
+                var handlers = threadScope.ServiceProvider.GetServices<ILinkUpdateSourceHandler>();
 
                 try
                 {
-                    if (!Uri.TryCreate(representativeLink.Url, UriKind.Absolute, out var uri))
+                    if (!Uri.TryCreate(link.Url, UriKind.Absolute, out var uri))
                     {
-                        logger.LogWarning("Пропуск невалидного URL в базе данных: {Url}", representativeLink.Url);
-                        continue;
+                        logger.LogWarning("Невалидный URL: {Url}", link.Url);
+                        return;
                     }
 
-                    var host = uri.Host.ToLowerInvariant().Replace("www.", "");
-                    logger.LogDebug("Начата проверка ресурса {Url} на хосте {Host}", representativeLink.Url, host);
+                    var trackedLink = new TrackedLink { Id = link.Id, Url = link.Url, LastUpdatedAt = link.LastUpdatedAt };
 
-                    var (hasUpdate, description, newDate) = host switch
+                    var handler = handlers.FirstOrDefault(x => x.CanHandle(uri));
+                    var updates = handler is null ? Array.Empty<LinkUpdate>() : await handler.GetUpdatesAsync(trackedLink, token);
+
+                    foreach (var update in updates)
                     {
-                        "github.com" => await CheckGithubUpdateAsync(representativeLink, ct),
-                        "stackoverflow.com" => await CheckStackOverflowUpdateAsync(representativeLink, ct),
-                        _ => (false, null, null)
-                    };
+                        var filteredChatIds = link.Subscriptions.Where(sub => sub.Filters.Count == 0 || sub.Filters.Any(f => update.Description.Contains(f, StringComparison.OrdinalIgnoreCase))).Select(sub => sub.ChatId).Distinct().ToArray();
 
-                    if (hasUpdate && description != null && newDate != null)
-                    {
-                        logger.LogInformation("Обнаружено обновление для {Url}. Рассылка уведомлений в {ChatCount} чатов",
-                            representativeLink.Url, chatIds.Length);
-
-                        await messageSender.SendAsync(
-                            new LinkUpdate { Id = representativeLink.Id, Url = representativeLink.Url, Description = description, ChatIds = chatIds },
-                            ct
-                        );
-
-                        logger.LogDebug("Фиксация времени последнего обновления в базе данных для группы из {Count} записей", group.Count());
-                        foreach (var trackedLink in group)
+                        if (filteredChatIds.Length > 0)
                         {
-                            await linkService.UpdateLinkLastUpdatedAsync(trackedLink.Id, newDate.Value, ct);
+                            await messageSender.SendAsync(update with { ChatIds = filteredChatIds }, token);
                         }
                     }
-                    else
+
+                    if (updates.Length > 0)
                     {
-                        logger.LogDebug("Обновления для ссылки {Url} не найдены", representativeLink.Url);
+                        await linkService.UpdateLinkLastUpdatedAsync(link.Id, DateTimeOffset.UtcNow, token);
                     }
                 }
-                catch (OperationCanceledException)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogWarning("Операция проверки для {Url} была отменена", representativeLink.Url);
-                    throw;
-                }
-                catch (HttpRequestException ex)
-                {
-                    logger.LogWarning("Сетевая ошибка при проверке {Url}: {Message}", representativeLink.Url, ex.Message);
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError(ex, "Критический сбой при обработке ссылки {Url}", representativeLink.Url);
+                    logger.LogError(ex, "Ошибка при обработке {Url}", link.Url);
+                    failedLinks.Add((link.Url, allChatIds));
                 }
             }
+        );
 
-            offset += limit;
+        if (!failedLinks.IsEmpty)
+        {
+            await SendErrorReportAsync(failedLinks, mainMessageSender, ct);
         }
     }
 
-    private async Task<(bool, string?, DateTimeOffset?)> CheckGithubUpdateAsync(TrackedLink link, CancellationToken ct)
+    private async Task SendErrorReportAsync(IEnumerable<(string Url, long[] ChatIds)> failedLinks, IMessageSender messageSender, CancellationToken ct)
     {
-        logger.LogDebug("Запрос данных из GitHub API для репозитория: {Url}", link.Url);
-        var response = await githubClient.GetRepositoryAsync(link.Url, ct);
+        var reportsByChat = failedLinks.SelectMany(f => f.ChatIds.Select(chatId => new { chatId, f.Url })).GroupBy(x => x.chatId);
 
-        if (response == null)
+        foreach (var chatGroup in reportsByChat)
         {
-            logger.LogWarning("GitHub API вернул пустой ответ для репозитория {Url}", link.Url);
-            return (false, null, null);
+            var message = "Не удалось проверить некоторые ссылки из-за временных проблем:\n" + string.Join("\n", chatGroup.Select(x => $"• {x.Url}"));
+
+            await messageSender.SendAsync(
+                new LinkUpdate { ChatIds = [chatGroup.Key], Description = message, Url = "System Report" },
+                ct
+            );
         }
-
-        if (response.UpdatedAt <= link.LastUpdatedAt)
-        {
-            return (false, null, null);
-        }
-
-        logger.LogDebug("Зафиксировано новое время обновления GitHub для {Url}: {NewDate}", link.Url, response.UpdatedAt);
-        var desc = $"Появилось обновление в репозитории {response.FullName}!\nВремя обновления: {response.UpdatedAt:f}";
-        return (true, desc, response.UpdatedAt);
-    }
-
-    private async Task<(bool, string?, DateTimeOffset?)> CheckStackOverflowUpdateAsync(TrackedLink link, CancellationToken ct)
-    {
-        logger.LogDebug("Запрос данных из StackOverflow API для вопроса: {Url}", link.Url);
-        var response = await stackOverflowClient.GetQuestionAsync(link.Url, ct);
-        var question = response?.Items.FirstOrDefault();
-
-        if (question == null)
-        {
-            logger.LogWarning("StackOverflow API не вернул данных по вопросу {Url}", link.Url);
-            return (false, null, null);
-        }
-
-        var lastActivityDate = DateTimeOffset.FromUnixTimeSeconds(question.LastActivityDate);
-        if (lastActivityDate <= link.LastUpdatedAt)
-        {
-            return (false, null, null);
-        }
-
-        logger.LogDebug("Зафиксировано новое время активности StackOverflow для {Url}: {NewDate}", link.Url, lastActivityDate);
-        var desc = $"Обновление в вопросе: {question.Title}!";
-        return (true, desc, lastActivityDate);
     }
 }

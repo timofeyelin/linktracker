@@ -1,4 +1,5 @@
 ﻿using LinkTracker.Scrapper.Core.Domain;
+using LinkTracker.Scrapper.Core.DTO;
 
 namespace LinkTracker.Scrapper.Core.Abstractions;
 
@@ -13,6 +14,12 @@ public interface ILinkService
     Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken);
 
     Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken);
+
+    Task UpdateLinkCheckedAtAsync(long id, DateTimeOffset checkedAt, CancellationToken cancellationToken);
+
+    Task UpdateLinksCheckedAtAsync(IReadOnlyCollection<long> ids, DateTimeOffset checkedAt, CancellationToken cancellationToken);
+
+    Task<List<LinkForUpdate>> GetLinksForUpdateAsync(int batchSize, TimeSpan expirationTime, CancellationToken cancellationToken);
 
     Task<bool> CheckLinkExistsAsync(long chatId, string url, CancellationToken ct);
 }

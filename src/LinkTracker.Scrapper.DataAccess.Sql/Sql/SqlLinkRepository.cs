@@ -199,14 +199,14 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
         );
 
         return dto.Select(d => new TrackedLink
-            {
-                Id = d.Id,
-                ChatId = d.ChatId,
-                Url = d.Url,
-                Filters = d.Filters?.ToList() ?? [],
-                Tags = d.Tags?.ToList() ?? [],
-                LastUpdatedAt = d.LastUpdatedAt
-            })
+        {
+            Id = d.Id,
+            ChatId = d.ChatId,
+            Url = d.Url,
+            Filters = d.Filters?.ToList() ?? [],
+            Tags = d.Tags?.ToList() ?? [],
+            LastUpdatedAt = d.LastUpdatedAt
+        })
             .ToList();
     }
 
@@ -251,15 +251,15 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
         var dto = await connection.QueryAsync<TrackedLinkDto>(new CommandDefinition(sql, new { Limit = limit, Offset = offset }, cancellationToken: cancellationToken));
 
         return dto.Select(d => new TrackedLink
-            {
-                Id = d.Id,
-                ChatId = d.ChatId,
-                Url = d.Url,
-                Filters = d.Filters?.ToList() ?? [],
-                Tags = d.Tags?.ToList() ?? [],
-                LastUpdatedAt = d.LastUpdatedAt,
-                LastCheckedAt = d.LastCheckedAt
-            })
+        {
+            Id = d.Id,
+            ChatId = d.ChatId,
+            Url = d.Url,
+            Filters = d.Filters?.ToList() ?? [],
+            Tags = d.Tags?.ToList() ?? [],
+            LastUpdatedAt = d.LastUpdatedAt,
+            LastCheckedAt = d.LastCheckedAt
+        })
             .ToList();
     }
 

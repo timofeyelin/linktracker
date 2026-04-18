@@ -10,7 +10,7 @@ namespace LinkTracker.Scrapper.Controllers;
 public class TagController(ITagService tagService, ILogger<TagController> logger) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<string>>> GetAllTags([Required] long chatId, [FromQuery] [Range(1, 100)] int limit = 10, [FromQuery] [Range(0, int.MaxValue)] int offset = 0, CancellationToken cancellationToken = default)
+    public async Task<ActionResult<List<string>>> GetAllTags([Required] long chatId, [FromQuery][Range(1, 100)] int limit = 10, [FromQuery][Range(0, int.MaxValue)] int offset = 0, CancellationToken cancellationToken = default)
     {
         logger.LogInformation("Запрос списка тегов для чата {ChatId}. Параметры: Limit={Limit}, Offset={Offset}", chatId, limit, offset);
 
@@ -21,7 +21,7 @@ public class TagController(ITagService tagService, ILogger<TagController> logger
     }
 
     [HttpPost]
-    public async Task<IActionResult> AddTag([Required] long chatId, [FromBody] [Required] AddTagRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> AddTag([Required] long chatId, [FromBody][Required] AddTagRequest request, CancellationToken cancellationToken)
     {
         logger.LogInformation("Запрос на добавление тега {TagName} для чата {ChatId}", request.Name, chatId);
 
@@ -32,7 +32,7 @@ public class TagController(ITagService tagService, ILogger<TagController> logger
     }
 
     [HttpPut]
-    public async Task<IActionResult> UpdateTag([Required] long chatId, [FromBody] [Required] UpdateTagRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> UpdateTag([Required] long chatId, [FromBody][Required] UpdateTagRequest request, CancellationToken cancellationToken)
     {
         logger.LogInformation("Запрос на изменение тега {OldName} на {NewName} для чата {ChatId}", request.OldName, request.NewName, chatId);
 
@@ -43,7 +43,7 @@ public class TagController(ITagService tagService, ILogger<TagController> logger
     }
 
     [HttpDelete]
-    public async Task<IActionResult> RemoveTag([Required] long chatId, [FromQuery] [Required] [StringLength(50, MinimumLength = 1)] string tagName, CancellationToken cancellationToken)
+    public async Task<IActionResult> RemoveTag([Required] long chatId, [FromQuery][Required][StringLength(50, MinimumLength = 1)] string tagName, CancellationToken cancellationToken)
     {
         logger.LogInformation("Запрос на удаление тега {TagName} у чата {ChatId}", tagName, chatId);
 

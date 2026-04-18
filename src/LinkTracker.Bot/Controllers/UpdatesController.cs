@@ -11,7 +11,7 @@ namespace LinkTracker.Bot.Controllers;
 public class UpdatesController(NotificationQueue queue, ILogger<UpdatesController> logger) : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> ProcessUpdate([FromBody] [Required] LinkUpdate updateRequest, CancellationToken cancellationToken)
+    public async Task<IActionResult> ProcessUpdate([FromBody][Required] LinkUpdate updateRequest, CancellationToken cancellationToken)
     {
         logger.LogInformation("Получено обновление для ссылки {Url}. Количество целевых чатов для рассылки: {Count}", updateRequest.Url, updateRequest.ChatIds.Length);
 

@@ -2,5 +2,7 @@
 
 public record KafkaOptions
 {
-    public string BootstrapServers{ get; init; } = "localhost:9092,localhost:9093,localhost:9094";
+    public string BootstrapServers { get; init; } = "127.0.0.1:9092,127.0.0.1:9093,127.0.0.1:9094";
+    public string GroupId { get; init; } = "bot-consumer-group";
+    public string TopicName { get; init; } = "link-updates";
 }

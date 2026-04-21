@@ -7,14 +7,32 @@ using Microsoft.Extensions.Options;
 
 namespace LinkTracker.Scrapper.Services;
 
-public class KafkaMessageSender(IOptions<KafkaOptions> options):IMessageSender
+public class KafkaMessageSender : IMessageSender, IDisposable
 {
-    public async Task SendAsync(LinkUpdate update, CancellationToken cancellationToken = default)
+    private readonly IProducer<string, string> _producer;
+    private readonly string _topic;
+
+    public KafkaMessageSender(IOptions<KafkaOptions> options)
     {
         var config = new ProducerConfig { BootstrapServers = options.Value.BootstrapServers };
-        using var producer = new ProducerBuilder<string, string>(config).Build();
-        
-        var message = JsonSerializer.Serialize(update);
-        await producer.ProduceAsync("updates-topic", new Message<string, string> { Value = message }, cancellationToken);
+        _producer = new ProducerBuilder<string, string>(config).Build();
+        _topic = options.Value.TopicName; 
+    }
+
+    public async Task SendAsync(LinkUpdate update, CancellationToken cancellationToken = default)
+    {
+        var message = new Message<string, string>
+        {
+            Key = update.Id.ToString(), 
+            Value = JsonSerializer.Serialize(update)
+        };
+
+        await _producer.ProduceAsync(_topic, message, cancellationToken);
+    }
+
+    public void Dispose()
+    {
+        _producer.Flush(TimeSpan.FromSeconds(10)); 
+        _producer.Dispose();
     }
 }

@@ -114,7 +114,6 @@ builder
     )
     .AddStandardResilienceHandler();
 
-builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
 builder.Services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
 builder.Services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
 builder

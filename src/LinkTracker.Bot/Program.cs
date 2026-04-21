@@ -12,19 +12,34 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
 
-builder.Services.AddHttpClient("telegram_bot_client").RemoveAllLoggers()
-    .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
-    {
-        var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
+builder
+    .Services.AddHttpClient("telegram_bot_client")
+    .RemoveAllLoggers()
+    .AddTypedClient<ITelegramBotClient>(
+        (httpClient, sp) =>
+        {
+            var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
 
-        return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
-    });
-builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
+            return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
+        }
+    );
+builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>(
+    (sp, client) =>
+    {
+        var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
+        client.BaseAddress = new Uri(opts.BaseAddress);
+        client.Timeout = TimeSpan.FromSeconds(10);
+    }
+);
+var notificationType = builder.Configuration["NotificationType"] ?? "Kafka";
+
+builder.Services.AddSingleton<NotificationQueue>();
+
+if (notificationType.Equals("Kafka", StringComparison.OrdinalIgnoreCase))
 {
-    var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
-    client.BaseAddress = new Uri(opts.BaseAddress);
-    client.Timeout = TimeSpan.FromSeconds(10);
-});
+    builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+    builder.Services.AddHostedService<KafkaConsumerService>();
+}
 builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
 builder.Services.AddTransient<IBotCommand, ListCommand>();
@@ -38,7 +53,6 @@ builder.Services.AddTransient<IStateHandler, UntrackUrlHandler>();
 builder.Services.AddSingleton<UpdateHandler>();
 builder.Services.AddSingleton<IUserStateManager, InMemoryUserStateManager>();
 builder.Services.AddSingleton<ICommandProvider, CommandProvider>();
-builder.Services.AddSingleton<NotificationQueue>();
 builder.Services.AddHostedService<BotPollingService>();
 builder.Services.AddHostedService<NotificationSenderService>();
 builder.Services.AddControllers();
@@ -49,7 +63,5 @@ app.Run();
 
 namespace LinkTracker.Bot
 {
-    public class BotApiMarker
-    {
-    }
+    public class BotApiMarker { }
 }

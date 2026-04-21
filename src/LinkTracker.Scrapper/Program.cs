@@ -43,7 +43,16 @@ else
 {
     throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
 }
-
+var notificationType = builder.Configuration["NotificationType"] ?? "Kafka";
+if (notificationType.Equals("Kafka", StringComparison.OrdinalIgnoreCase))
+{
+    builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+    builder.Services.AddScoped<IMessageSender, KafkaMessageSender>();
+}
+else
+{
+    builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
+}
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
 builder.Services.Configure<StackOverflowOptions>(builder.Configuration.GetSection("StackOverflowOptions"));
 builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));

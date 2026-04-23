@@ -16,72 +16,124 @@ public class KafkaConsumerService(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
+        
+        var producerConfig = new ProducerConfig { BootstrapServers = _options.BootstrapServers };
+        using var dlqProducer = new ProducerBuilder<string, string>(producerConfig).Build();
+
         var config = new ConsumerConfig
         {
             BootstrapServers = _options.BootstrapServers,
             GroupId = _options.GroupId,
-            AutoOffsetReset = AutoOffsetReset.Earliest 
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false
         };
 
         using var consumer = new ConsumerBuilder<string, string>(config).Build();
         consumer.Subscribe(_options.TopicName);
-
-        logger.LogInformation("Kafka Consumer запущен. Ожидание сообщений в топике {Topic}", _options.TopicName);
 
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
                 var consumeResult = consumer.Consume(stoppingToken);
-
                 if (consumeResult?.Message == null)
                 {
                     continue;
                 }
 
-                logger.LogInformation("Получено сообщение из Kafka: {Value}", consumeResult.Message.Value);
+                var rawMessage = consumeResult.Message.Value;
 
                 try
                 {
-                    var update = JsonSerializer.Deserialize<LinkUpdate>(consumeResult.Message.Value);
+                    LinkUpdate? update = null;
+                    bool validationFailed = false;
 
-                    if (update != null)
+                    try
                     {
-                        using var scope = serviceProvider.CreateScope();
-                        
-                        var queue = scope.ServiceProvider.GetRequiredService<NotificationQueue>();
-
-                        var safeUrl = System.Net.WebUtility.HtmlEncode(update.Url);
-                        var safeDescription = System.Net.WebUtility.HtmlEncode(update.Description);
-                        var messageText = $"<b>Обновление по отслеживаемой ссылке!</b>\n\n<a href=\"{safeUrl}\">{safeUrl}</a>\n\n<i>{safeDescription}</i>";
-
-                        foreach (var chatId in update.ChatIds)
+                        update = JsonSerializer.Deserialize<LinkUpdate>(rawMessage);
+                        if (update == null || string.IsNullOrEmpty(update.Url))
                         {
-                            await queue.EnqueueAsync(new NotificationMessage(chatId, messageText), stoppingToken);
+                            validationFailed = true;
                         }
-                        
-                        logger.LogInformation("Сообщение {Id} успешно обработано. Уведомления поставлены в очередь.", update.Id);
                     }
+                    catch
+                    {
+                        validationFailed = true;
+                    }
+
+                    if (validationFailed)
+                    {
+                        logger.LogError("Ошибка данных. Отправка в DLQ.");
+                        await SendToDlqAsync(dlqProducer, consumeResult.Message, "Serialization/Validation Error");
+                    }
+                    else
+                    {
+                        var success = false;
+                        for (var attempt = 1; attempt <= _options.MaxRetryCount; attempt++)
+                        {
+                            try
+                            {
+                                await ProcessUpdateAsync(update!, stoppingToken);
+                                success = true;
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                logger.LogWarning("Попытка {Attempt} не удалась: {Msg}. Рестарт...", attempt, ex.Message);
+                                if (attempt < _options.MaxRetryCount)
+                                {
+                                    await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt)), stoppingToken);
+                                }
+                            }
+                        }
+
+                        if (!success)
+                        {
+                            logger.LogError("Исчерпано количество попыток ({Max}). Отправка в DLQ.", _options.MaxRetryCount);
+                            await SendToDlqAsync(dlqProducer, consumeResult.Message, "Business Logic Max Retries Exceeded");
+                        }
+                    }
+                    
+                    consumer.Commit(consumeResult);
                 }
-                catch (JsonException ex)
+                catch (ProduceException<string, string> ex)
                 {
-                    logger.LogError(ex, "Ошибка десериализации сообщения из Kafka");
-                    // отправка в DLQ
+                    logger.LogCritical(ex, "Критическая ошибка: недоступен DLQ топик. Остановка консьюмера.");
+                    throw;
                 }
                 catch (Exception ex)
                 {
-                    logger.LogError(ex, "Ошибка обработки сообщения бизнес-логикой");
-                    // ретраи
+                    logger.LogCritical(ex, "Непредвиденная системная ошибка при обработке сообщения.");
+                    throw;
                 }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            logger.LogInformation("Kafka Consumer остановлен");
         }
         finally
         {
             consumer.Close();
         }
+    }
+
+    private async Task ProcessUpdateAsync(LinkUpdate update, CancellationToken ct)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var queue = scope.ServiceProvider.GetRequiredService<NotificationQueue>();
+
+        var safeUrl = System.Net.WebUtility.HtmlEncode(update.Url);
+        var messageText = $"<b>Обновление!</b>\n\n{safeUrl}";
+
+        foreach (var chatId in update.ChatIds)
+        {
+            await queue.EnqueueAsync(new NotificationMessage(chatId, messageText), ct);
+        }
+    }
+
+    private async Task SendToDlqAsync(IProducer<string, string> dlqProducer, Message<string, string> message, string reason)
+    {
+        message.Headers ??= [];
+        message.Headers.Add("x-dead-letter-reason", System.Text.Encoding.UTF8.GetBytes(reason));
+        
+        await dlqProducer.ProduceAsync(_options.DlqTopicName, message);
+        logger.LogInformation("Сообщение успешно перемещено в DLQ топик: {DlqTopic}", _options.DlqTopicName);
     }
 }

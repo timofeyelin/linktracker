@@ -2,20 +2,39 @@
 using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
+using Confluent.Kafka.SyncOverAsync; 
+using Confluent.SchemaRegistry;
+using Confluent.SchemaRegistry.Serdes;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.DTO;
 using LinkTracker.Bot.Options;
+using LinkTracker.Contracts;
 using Microsoft.Extensions.Options;
 
 namespace LinkTracker.Bot.Services;
 
-public class KafkaConsumerService(
-    IServiceProvider serviceProvider,
-    IOptions<KafkaOptions> options,
-    ILogger<KafkaConsumerService> logger,
-    IIdempotencyService idempotencyService) : BackgroundService
+public class KafkaConsumerService : BackgroundService
 {
-    private readonly KafkaOptions _options = options.Value;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly KafkaOptions _options;
+    private readonly ILogger<KafkaConsumerService> _logger;
+    private readonly IIdempotencyService _idempotencyService;
+    private readonly CachedSchemaRegistryClient _schemaRegistry;
+
+    public KafkaConsumerService(
+        IServiceProvider serviceProvider,
+        IOptions<KafkaOptions> options,
+        ILogger<KafkaConsumerService> logger,
+        IIdempotencyService idempotencyService)
+    {
+        _serviceProvider = serviceProvider;
+        _options = options.Value;
+        _logger = logger;
+        _idempotencyService = idempotencyService;
+        
+        var schemaRegistryConfig = new SchemaRegistryConfig { Url = "http://localhost:8082" };
+        _schemaRegistry = new CachedSchemaRegistryClient(schemaRegistryConfig);
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -25,44 +44,63 @@ public class KafkaConsumerService(
         using var dlqProducer = new ProducerBuilder<string, string>(producerConfig).Build();
 
         var config = new ConsumerConfig { BootstrapServers = _options.BootstrapServers, GroupId = _options.GroupId, AutoOffsetReset = AutoOffsetReset.Earliest, EnableAutoCommit = false };
-
-        using var consumer = new ConsumerBuilder<string, string>(config).Build();
+        
+        var avroDeserializer = new AvroDeserializer<LinkUpdateEvent>(_schemaRegistry).AsSyncOverAsync();
+        
+        using var consumer = new ConsumerBuilder<string, LinkUpdateEvent>(config)
+            .SetValueDeserializer(avroDeserializer)
+            .Build();
+            
         consumer.Subscribe(_options.TopicName);
 
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var consumeResult = consumer.Consume(stoppingToken);
+                ConsumeResult<string, LinkUpdateEvent>? consumeResult = null;
+                
+                try
+                {
+                    consumeResult = consumer.Consume(stoppingToken);
+                }
+                catch (ConsumeException e)
+                {
+                    _logger.LogError(e, "Ошибка десериализации Avro. Сообщение пропущено.");
+                    continue; 
+                }
+
                 if (consumeResult?.Message == null)
                 {
                     continue;
                 }
 
-                var rawMessage = consumeResult.Message.Value;
+                var avroData = consumeResult.Message.Value;
 
                 try
                 {
                     LinkUpdate? update = null;
                     var validationFailed = false;
-
-                    try
-                    {
-                        update = JsonSerializer.Deserialize<LinkUpdate>(rawMessage);
-                        if (update == null || string.IsNullOrEmpty(update.Url))
-                        {
-                            validationFailed = true;
-                        }
-                    }
-                    catch
+                    
+                    if (avroData == null || string.IsNullOrEmpty(avroData.url))
                     {
                         validationFailed = true;
+                    }
+                    else
+                    {
+                        update = new LinkUpdate
+                        {
+                            Id = avroData.id,
+                            Url = avroData.url,
+                            Description = avroData.description,
+                            ChatIds = avroData.tgChatIds?.ToArray() ?? []
+                        };
                     }
 
                     if (validationFailed)
                     {
-                        logger.LogError("Ошибка данных. Отправка в DLQ.");
-                        await SendToDlqAsync(dlqProducer, consumeResult.Message, "Serialization/Validation Error");
+                        _logger.LogError("Ошибка данных. Отправка в DLQ.");
+                        var badPayload = JsonSerializer.Serialize(avroData);
+                        await SendToDlqAsync(dlqProducer, consumeResult.Message.Key, badPayload, consumeResult.Message.Headers, "Validation Error");
                     }
                     else
                     {
@@ -74,9 +112,9 @@ public class KafkaConsumerService(
 
                         if (!string.IsNullOrEmpty(eventId))
                         {
-                            if (await idempotencyService.IsProcessedAsync(eventId, stoppingToken))
+                            if (await _idempotencyService.IsProcessedAsync(eventId, stoppingToken))
                             {
-                                logger.LogInformation("Идемпотентность: Сообщение {EventId} уже было обработано. Пропускаем дубликат.", eventId);
+                                _logger.LogInformation("Идемпотентность: Сообщение {EventId} уже было обработано. Пропускаем дубликат.", eventId);
                                 consumer.Commit(consumeResult);
                                 continue;
                             }
@@ -93,7 +131,7 @@ public class KafkaConsumerService(
                             }
                             catch (Exception ex)
                             {
-                                logger.LogWarning("Попытка {Attempt} не удалась: {Msg}. Рестарт...", attempt, ex.Message);
+                                _logger.LogWarning("Попытка {Attempt} не удалась: {Msg}. Рестарт...", attempt, ex.Message);
                                 if (attempt < _options.MaxRetryCount)
                                 {
                                     await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, attempt)), stoppingToken);
@@ -103,12 +141,13 @@ public class KafkaConsumerService(
 
                         if (!success)
                         {
-                            logger.LogError("Исчерпано количество попыток ({Max}). Отправка в DLQ.", _options.MaxRetryCount);
-                            await SendToDlqAsync(dlqProducer, consumeResult.Message, "Business Logic Max Retries Exceeded");
+                            _logger.LogError("Исчерпано количество попыток ({Max}). Отправка в DLQ.", _options.MaxRetryCount);
+                            var payload = JsonSerializer.Serialize(update);
+                            await SendToDlqAsync(dlqProducer, consumeResult.Message.Key, payload, consumeResult.Message.Headers, "Business Logic Max Retries Exceeded");
                         }
                         else if (!string.IsNullOrEmpty(eventId))
                         {
-                            await idempotencyService.MarkAsProcessedAsync(eventId, stoppingToken);
+                            await _idempotencyService.MarkAsProcessedAsync(eventId, stoppingToken);
                         }
                     }
 
@@ -116,12 +155,12 @@ public class KafkaConsumerService(
                 }
                 catch (ProduceException<string, string> ex)
                 {
-                    logger.LogCritical(ex, "Критическая ошибка: недоступен DLQ топик. Остановка консьюмера.");
+                    _logger.LogCritical(ex, "Критическая ошибка: недоступен DLQ топик. Остановка консьюмера.");
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    logger.LogCritical(ex, "Непредвиденная системная ошибка при обработке сообщения.");
+                    _logger.LogCritical(ex, "Непредвиденная системная ошибка при обработке сообщения.");
                     throw;
                 }
             }
@@ -129,12 +168,13 @@ public class KafkaConsumerService(
         finally
         {
             consumer.Close();
+            _schemaRegistry.Dispose();
         }
     }
 
     private async Task ProcessUpdateAsync(LinkUpdate update, CancellationToken ct)
     {
-        using var scope = serviceProvider.CreateScope();
+        using var scope = _serviceProvider.CreateScope();
         var queue = scope.ServiceProvider.GetRequiredService<NotificationQueue>();
 
         var safeUrl = WebUtility.HtmlEncode(update.Url);
@@ -145,13 +185,20 @@ public class KafkaConsumerService(
             await queue.EnqueueAsync(new NotificationMessage(chatId, messageText), ct);
         }
     }
-
-    private async Task SendToDlqAsync(IProducer<string, string> dlqProducer, Message<string, string> message, string reason)
+    
+    private async Task SendToDlqAsync(IProducer<string, string> dlqProducer, string key, string payload, Headers? originalHeaders, string reason)
     {
-        message.Headers ??= [];
-        message.Headers.Add("x-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
+        var headers = originalHeaders ?? new Headers();
+        headers.Add("x-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
+
+        var message = new Message<string, string>
+        {
+            Key = key,
+            Value = payload,
+            Headers = headers
+        };
 
         await dlqProducer.ProduceAsync(_options.DlqTopicName, message);
-        logger.LogInformation("Сообщение успешно перемещено в DLQ топик: {DlqTopic}", _options.DlqTopicName);
+        _logger.LogInformation("Сообщение успешно перемещено в DLQ топик: {DlqTopic}", _options.DlqTopicName);
     }
 }

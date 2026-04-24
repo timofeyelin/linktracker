@@ -77,11 +77,11 @@ public class LinkUpdaterJobTests
 
         await _messageSenderMock.Received(1).SendAsync(
             Arg.Any<LinkUpdate>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         await _messageSenderMock.Received().SendAsync(
             Arg.Is<LinkUpdate>(u => u.ChatIds.Contains(111) && !u.ChatIds.Contains(222) && u.Description.Contains("New Issue")),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class LinkUpdaterJobTests
 
         await _messageSenderMock.Received(1).SendAsync(
             Arg.Is<LinkUpdate>(u => u.Description.Contains("Pull Request") && u.Description.Contains("New PR")),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -146,7 +146,7 @@ public class LinkUpdaterJobTests
 
         await _messageSenderMock.Received(1).SendAsync(
             Arg.Is<LinkUpdate>(u => u.ChatIds.Contains(111) && u.ChatIds.Contains(222) && u.ChatIds.Length == 2),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
 
         await _linkServiceMock.Received(1).UpdateLinkLastUpdatedAsync(
             1,
@@ -187,7 +187,7 @@ public class LinkUpdaterJobTests
                 update.Url == "System Report" &&
                 update.ChatIds.Contains(111) &&
                 update.Description.Contains("Не удалось проверить некоторые ссылки")),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -211,7 +211,7 @@ public class LinkUpdaterJobTests
 
         await _messageSenderMock.Received(1).SendAsync(
             Arg.Is<LinkUpdate>(u => u.Description.Contains("How to test ef?") && u.Description.Contains("AnswerAuthor")),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class LinkUpdaterJobTests
 
         await _messageSenderMock.Received(1).SendAsync(
             Arg.Is<LinkUpdate>(u => u.Description.Contains("...") && !u.Description.Contains(new string('a', 300))),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class LinkUpdaterJobTests
 
         await _messageSenderMock.DidNotReceive().SendAsync(
             Arg.Any<LinkUpdate>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -296,6 +296,6 @@ public class LinkUpdaterJobTests
                 update.ChatIds.Contains(111) &&
                 update.Description.Contains("Это новый тестовый комментарий") &&
                 update.Description.Contains("AwesomeUser")),
-            Arg.Any<CancellationToken>());
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 }

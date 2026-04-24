@@ -23,9 +23,12 @@ var accessType = builder.Configuration["access-type"] ?? "SQL";
 
 if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
 {
+    builder.Services.AddScoped<ISqlTransactionContext, SqlTransactionContext>();
+    builder.Services.AddScoped<IUnitOfWork, SqlUnitOfWork>();
     builder.Services.AddScoped<ILinkRepository, SqlLinkRepository>();
     builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
     builder.Services.AddScoped<ITagRepository, SqlTagRepository>();
+    builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
 }
 else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
 {
@@ -35,24 +38,28 @@ else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
         options.UseNpgsql(dataSource)
             .UseSnakeCaseNamingConvention();
     });
+    builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
     builder.Services.AddScoped<ITgChatRepository, OrmTgChatRepository>();
     builder.Services.AddScoped<ILinkRepository, OrmLinkRepository>();
     builder.Services.AddScoped<ITagRepository, OrmTagRepository>();
+    builder.Services.AddScoped<IOutboxRepository, OrmOutboxRepository>();
 }
 else
 {
     throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
 }
+
 var notificationType = builder.Configuration["NotificationType"] ?? "Kafka";
 if (notificationType.Equals("Kafka", StringComparison.OrdinalIgnoreCase))
 {
     builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
-    builder.Services.AddScoped<IMessageSender, KafkaMessageSender>();
+    builder.Services.AddSingleton<IMessageSender, KafkaMessageSender>();
 }
 else
 {
     builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
 }
+
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
 builder.Services.Configure<StackOverflowOptions>(builder.Configuration.GetSection("StackOverflowOptions"));
 builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));
@@ -137,6 +144,7 @@ builder
 builder.Services.AddScoped<ITgChatService, TgChatService>();
 builder.Services.AddScoped<ILinkService, LinkService>();
 builder.Services.AddScoped<ITagService, TagService>();
+builder.Services.AddHostedService<OutboxRelayService>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<GlobalExceptionFilter>();

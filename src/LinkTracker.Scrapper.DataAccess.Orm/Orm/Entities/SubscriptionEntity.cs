@@ -5,8 +5,6 @@ public class SubscriptionEntity
     public long Id { get; set; }
     public long ChatId { get; set; }
     public long LinkId { get; set; }
-
-
     public List<string> Filters { get; set; } = [];
 
     public DateTimeOffset CreatedAt { get; set; }

@@ -1,5 +1,8 @@
-﻿using System.Text.Json;
+﻿using System.Net;
+using System.Text;
+using System.Text.Json;
 using Confluent.Kafka;
+using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.DTO;
 using LinkTracker.Bot.Options;
 using Microsoft.Extensions.Options;
@@ -9,24 +12,19 @@ namespace LinkTracker.Bot.Services;
 public class KafkaConsumerService(
     IServiceProvider serviceProvider,
     IOptions<KafkaOptions> options,
-    ILogger<KafkaConsumerService> logger) : BackgroundService
+    ILogger<KafkaConsumerService> logger,
+    IIdempotencyService idempotencyService) : BackgroundService
 {
     private readonly KafkaOptions _options = options.Value;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
-        
+
         var producerConfig = new ProducerConfig { BootstrapServers = _options.BootstrapServers };
         using var dlqProducer = new ProducerBuilder<string, string>(producerConfig).Build();
 
-        var config = new ConsumerConfig
-        {
-            BootstrapServers = _options.BootstrapServers,
-            GroupId = _options.GroupId,
-            AutoOffsetReset = AutoOffsetReset.Earliest,
-            EnableAutoCommit = false
-        };
+        var config = new ConsumerConfig { BootstrapServers = _options.BootstrapServers, GroupId = _options.GroupId, AutoOffsetReset = AutoOffsetReset.Earliest, EnableAutoCommit = false };
 
         using var consumer = new ConsumerBuilder<string, string>(config).Build();
         consumer.Subscribe(_options.TopicName);
@@ -46,7 +44,7 @@ public class KafkaConsumerService(
                 try
                 {
                     LinkUpdate? update = null;
-                    bool validationFailed = false;
+                    var validationFailed = false;
 
                     try
                     {
@@ -68,6 +66,22 @@ public class KafkaConsumerService(
                     }
                     else
                     {
+                        string? eventId = null;
+                        if (consumeResult.Message.Headers != null && consumeResult.Message.Headers.TryGetLastBytes("eventId", out var eventIdBytes))
+                        {
+                            eventId = Encoding.UTF8.GetString(eventIdBytes);
+                        }
+
+                        if (!string.IsNullOrEmpty(eventId))
+                        {
+                            if (await idempotencyService.IsProcessedAsync(eventId, stoppingToken))
+                            {
+                                logger.LogInformation("Идемпотентность: Сообщение {EventId} уже было обработано. Пропускаем дубликат.", eventId);
+                                consumer.Commit(consumeResult);
+                                continue;
+                            }
+                        }
+
                         var success = false;
                         for (var attempt = 1; attempt <= _options.MaxRetryCount; attempt++)
                         {
@@ -92,8 +106,12 @@ public class KafkaConsumerService(
                             logger.LogError("Исчерпано количество попыток ({Max}). Отправка в DLQ.", _options.MaxRetryCount);
                             await SendToDlqAsync(dlqProducer, consumeResult.Message, "Business Logic Max Retries Exceeded");
                         }
+                        else if (!string.IsNullOrEmpty(eventId))
+                        {
+                            await idempotencyService.MarkAsProcessedAsync(eventId, stoppingToken);
+                        }
                     }
-                    
+
                     consumer.Commit(consumeResult);
                 }
                 catch (ProduceException<string, string> ex)
@@ -119,7 +137,7 @@ public class KafkaConsumerService(
         using var scope = serviceProvider.CreateScope();
         var queue = scope.ServiceProvider.GetRequiredService<NotificationQueue>();
 
-        var safeUrl = System.Net.WebUtility.HtmlEncode(update.Url);
+        var safeUrl = WebUtility.HtmlEncode(update.Url);
         var messageText = $"<b>Обновление!</b>\n\n{safeUrl}";
 
         foreach (var chatId in update.ChatIds)
@@ -131,8 +149,8 @@ public class KafkaConsumerService(
     private async Task SendToDlqAsync(IProducer<string, string> dlqProducer, Message<string, string> message, string reason)
     {
         message.Headers ??= [];
-        message.Headers.Add("x-dead-letter-reason", System.Text.Encoding.UTF8.GetBytes(reason));
-        
+        message.Headers.Add("x-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
+
         await dlqProducer.ProduceAsync(_options.DlqTopicName, message);
         logger.LogInformation("Сообщение успешно перемещено в DLQ топик: {DlqTopic}", _options.DlqTopicName);
     }

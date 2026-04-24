@@ -10,10 +10,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<SubscriptionEntity> Subscriptions { get; set; } = null!;
     public DbSet<TagEntity> Tags { get; set; } = null!;
     public DbSet<SubscriptionTagEntity> SubscriptionTags { get; set; } = null!;
+    public DbSet<OutboxMessageEntity> OutboxMessages { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<OutboxMessageEntity>(entity =>
+        {
+            entity.ToTable("outbox_messages");
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Payload)
+                .HasColumnType("jsonb")
+                .IsRequired();
+
+            entity.HasIndex(e => e.CreatedAt)
+                .HasDatabaseName("ix_outbox_unprocessed")
+                .HasFilter("processed_at IS NULL AND error_text IS NULL");
+        });
 
         modelBuilder.Entity<TgChatEntity>(entity =>
         {

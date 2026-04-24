@@ -5,7 +5,7 @@ namespace LinkTracker.Scrapper.Services;
 
 public class BotUpdateSender(IBotClient botClient, ILogger<BotUpdateSender> logger) : IMessageSender
 {
-    public async Task SendAsync(LinkUpdate update, CancellationToken cancellationToken = default)
+    public async Task SendAsync(LinkUpdate update, Guid eventId, CancellationToken cancellationToken = default)
     {
         logger.LogDebug("Отправка уведомления для ссылки {Url} в {ChatCount} чатов",
             update.Url, update.ChatIds.Length);

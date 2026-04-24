@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.DTO;
+using LinkTracker.Scrapper.Core.Enums;
 using LinkTracker.Scrapper.Options;
 using Microsoft.Extensions.Options;
 using Quartz;
@@ -39,8 +41,7 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                 var allChatIds = link.Subscriptions.Select(x => x.ChatId).Distinct().ToArray();
 
                 using var threadScope = scopeFactory.CreateScope();
-                var linkService = threadScope.ServiceProvider.GetRequiredService<ILinkService>();
-                var messageSender = threadScope.ServiceProvider.GetRequiredService<IMessageSender>();
+                var unitOfWork = threadScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
                 var handlers = threadScope.ServiceProvider.GetServices<ILinkUpdateSourceHandler>();
 
                 try
@@ -56,19 +57,27 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                     var handler = handlers.FirstOrDefault(x => x.CanHandle(uri));
                     var updates = handler is null ? Array.Empty<LinkUpdate>() : await handler.GetUpdatesAsync(trackedLink, token);
 
-                    foreach (var update in updates)
-                    {
-                        var filteredChatIds = link.Subscriptions.Where(sub => sub.Filters.Count == 0 || sub.Filters.Any(f => update.Description.Contains(f, StringComparison.OrdinalIgnoreCase))).Select(sub => sub.ChatId).Distinct().ToArray();
-
-                        if (filteredChatIds.Length > 0)
-                        {
-                            await messageSender.SendAsync(update with { ChatIds = filteredChatIds }, token);
-                        }
-                    }
-
                     if (updates.Length > 0)
                     {
-                        await linkService.UpdateLinkLastUpdatedAsync(link.Id, DateTimeOffset.UtcNow, token);
+                        await unitOfWork.BeginAsync(token);
+
+                        foreach (var update in updates)
+                        {
+                            var filteredChatIds = link.Subscriptions.Where(sub => sub.Filters.Count == 0 || sub.Filters.Any(f => update.Description.Contains(f, StringComparison.OrdinalIgnoreCase))).Select(sub => sub.ChatId).Distinct().ToArray();
+
+                            if (filteredChatIds.Length <= 0)
+                            {
+                                continue;
+                            }
+
+                            var payload = JsonSerializer.Serialize(update with { ChatIds = filteredChatIds });
+                            var outboxMessage = new OutboxMessage { Id = Guid.NewGuid(), EventType = OutboxEventType.LinkUpdate, Payload = payload, CreatedAt = DateTimeOffset.UtcNow };
+
+                            await unitOfWork.Outboxes.AddAsync(outboxMessage, token);
+                        }
+
+                        await unitOfWork.Links.UpdateLinkLastUpdatedAsync(link.Id, DateTimeOffset.UtcNow, token);
+                        await unitOfWork.CommitAsync(token);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -95,6 +104,7 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
 
             await messageSender.SendAsync(
                 new LinkUpdate { ChatIds = [chatGroup.Key], Description = message, Url = "System Report" },
+                Guid.NewGuid(),
                 ct
             );
         }

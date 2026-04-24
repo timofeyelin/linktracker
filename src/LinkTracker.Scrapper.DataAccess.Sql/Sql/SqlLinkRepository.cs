@@ -9,7 +9,7 @@ using Npgsql;
 
 namespace LinkTracker.Scrapper.DataAccess.Sql.Sql;
 
-public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepository> logger) : ILinkRepository
+public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionContext transactionContext, ILogger<SqlLinkRepository> logger) : ILinkRepository
 {
     public async Task<TrackedLink?> AddAsync(long chatId, string url, string source, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
@@ -373,6 +373,16 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ILogger<SqlLinkRepos
         {
             logger.LogDebug("Пакетный SQL Update last_checked_at выполнен для {RowsAffected} ссылок", rowsAffected);
         }
+    }
+
+    private async Task<NpgsqlConnection> GetConnectionAsync(CancellationToken cancellationToken)
+    {
+        return transactionContext.Connection ?? await dataSource.OpenConnectionAsync(cancellationToken);
+    }
+
+    private NpgsqlTransaction? GetTransaction()
+    {
+        return transactionContext.Transaction;
     }
 
     // Используется Dapper в методе GetLinksForUpdateAsync

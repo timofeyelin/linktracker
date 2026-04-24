@@ -4,5 +4,5 @@ namespace LinkTracker.Scrapper.Core.Abstractions;
 
 public interface IMessageSender
 {
-    Task SendAsync(LinkUpdate update, CancellationToken cancellationToken = default);
+    Task SendAsync(LinkUpdate update, Guid eventId, CancellationToken cancellationToken = default);
 }

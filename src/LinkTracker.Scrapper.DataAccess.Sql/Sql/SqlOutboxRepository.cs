@@ -15,6 +15,7 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
                            VALUES (@Id, @EventType, @Payload::jsonb, @CreatedAt, @ProcessedAt, @Error);
                            """;
 
+        var ownsConnection = transactionContext.Connection == null;
         var conn = await GetConnectionAsync(cancellationToken);
         try
         {
@@ -32,7 +33,7 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
         }
         finally
         {
-            if (transactionContext.Connection == null)
+            if (ownsConnection)
             {
                 await conn.DisposeAsync();
             }
@@ -50,13 +51,13 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
                            SELECT id AS Id, event_type AS EventTypeStr, payload::text AS Payload, 
                                   created_at AS CreatedAt, processed_at AS ProcessedAt, error_text AS Error
                            FROM outbox_messages
-                           WHERE processed_at IS NULL AND error_text IS NULL 
+                           WHERE processed_at IS NULL 
                            ORDER BY created_at
                            LIMIT @BatchSize
                            FOR UPDATE SKIP LOCKED;
                            """;
 
-        var messages = await transactionContext.Connection.QueryAsync<dynamic>(
+        var messages = await transactionContext.Connection.QueryAsync<OutboxMessageRow>(
             new CommandDefinition(
                 sql,
                 new { BatchSize = batchSize },
@@ -67,12 +68,12 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
 
         return messages.Select(m => new OutboxMessage
         {
-            Id = m.id,
-            EventType = Enum.Parse<OutboxEventType>((string)m.eventtypestr, true),
-            Payload = m.payload,
-            CreatedAt = m.createdat,
-            ProcessedAt = m.processedat,
-            Error = m.error
+            Id = m.Id,
+            EventType = Enum.Parse<OutboxEventType>(m.EventTypeStr, true),
+            Payload = m.Payload,
+            CreatedAt = m.CreatedAt,
+            ProcessedAt = m.ProcessedAt,
+            Error = m.Error
         }).ToList();
     }
 
@@ -84,6 +85,7 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
                            WHERE id = @Id;
                            """;
 
+        var ownsConnection = transactionContext.Connection == null;
         var conn = await GetConnectionAsync(cancellationToken);
         try
         {
@@ -91,29 +93,7 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
         }
         finally
         {
-            if (transactionContext.Connection == null)
-            {
-                await conn.DisposeAsync();
-            }
-        }
-    }
-
-    public async Task MarkAsFailedAsync(Guid id, string error, CancellationToken cancellationToken = default)
-    {
-        const string sql = """
-                           UPDATE outbox_messages
-                           SET error_text = @Error
-                           WHERE id = @Id;
-                           """;
-
-        var conn = await GetConnectionAsync(cancellationToken);
-        try
-        {
-            await conn.ExecuteAsync(new CommandDefinition(sql, new { Id = id, Error = error }, GetTransaction(), cancellationToken: cancellationToken));
-        }
-        finally
-        {
-            if (transactionContext.Connection == null)
+            if (ownsConnection)
             {
                 await conn.DisposeAsync();
             }
@@ -128,5 +108,15 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
     private NpgsqlTransaction? GetTransaction()
     {
         return transactionContext.Transaction;
+    }
+
+    private sealed record OutboxMessageRow
+    {
+        public Guid Id { get; init; }
+        public string EventTypeStr { get; init; } = null!;
+        public string Payload { get; init; } = null!;
+        public DateTimeOffset CreatedAt { get; init; }
+        public DateTimeOffset? ProcessedAt { get; init; }
+        public string? Error { get; init; }
     }
 }

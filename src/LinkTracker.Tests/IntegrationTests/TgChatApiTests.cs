@@ -39,8 +39,8 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task DeleteChat_ShouldNotAffectOtherChats(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId1 = Random.Shared.NextInt64(10000, 99999);
-        var chatId2 = Random.Shared.NextInt64(10000, 99999);
+        var chatId1 = TestChatIds.Next();
+        var chatId2 = TestChatIds.Next();
         var link = $"https://github.com/test/repo_{Guid.NewGuid()}";
         var tagName = $"tag_{Guid.NewGuid():N}";
 
@@ -69,7 +69,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task RegisterChat_ShouldReturnOk(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
 
         var response = await client.PostAsync($"/tg-chat/{chatId}", null);
 
@@ -82,7 +82,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task RegisterChat_WhenAlreadyExists_ShouldReturnConflict(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
         var duplicateResponse = await client.PostAsync($"/tg-chat/{chatId}", null);
@@ -96,7 +96,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task RegisterChat_ShouldAllowAddingLinks(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
         var link = $"https://github.com/test/repo_{Guid.NewGuid()}";
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
@@ -112,7 +112,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task RegisterChat_ShouldAllowAddingTags(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
         var addTagResponse = await client.PostAsJsonAsync(
@@ -127,7 +127,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task DeleteChat_ShouldReturnOk(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
         var deleteResponse = await client.DeleteAsync($"/tg-chat/{chatId}");
@@ -141,7 +141,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task DeleteChat_WhenNotExists_ShouldReturnNotFound(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
 
         var deleteResponse = await client.DeleteAsync($"/tg-chat/{chatId}");
 
@@ -154,7 +154,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task DeleteChat_ShouldAllowReRegistration(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
         (await client.DeleteAsync($"/tg-chat/{chatId}")).EnsureSuccessStatusCode();
@@ -169,7 +169,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task DeleteChat_ShouldDeleteAssociatedLinks(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
         var link = $"https://github.com/test/repo_{Guid.NewGuid()}";
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
@@ -190,7 +190,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
     public async Task DeleteChat_ShouldDeleteAssociatedTags(string accessType)
     {
         var client = GetClient(accessType);
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
         var tagName = $"tag_{Guid.NewGuid():N}";
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();

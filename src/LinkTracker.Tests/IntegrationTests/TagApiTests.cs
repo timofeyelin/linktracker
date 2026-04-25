@@ -23,7 +23,7 @@ public class TagApiTests(ScrapperTestFactory factory)
 
     private async Task<long> CreateChatAndGetId(HttpClient client)
     {
-        var chatId = Random.Shared.NextInt64(10000, 99999);
+        var chatId = TestChatIds.Next();
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
         return chatId;
     }

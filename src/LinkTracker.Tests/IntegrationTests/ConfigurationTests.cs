@@ -2,6 +2,7 @@
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.DataAccess.Orm.Orm;
 using LinkTracker.Scrapper.DataAccess.Sql.Sql;
+using LinkTracker.Scrapper.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,17 +13,24 @@ namespace LinkTracker.Tests.IntegrationTests;
 [Trait("Category", "Integration")]
 public class ConfigurationTests
 {
-    [Theory]
-    [InlineData("SQL", typeof(SqlLinkRepository))]
-    [InlineData("ORM", typeof(OrmLinkRepository))]
-    public void AccessTypeConfiguration_ShouldResolveCorrectImplementation(string accessType, Type expectedType)
+    private static WebApplicationFactory<ScrapperApiMarker> CreateScrapperFactory(params (string Key, string Value)[] settings)
     {
-        using var baseFactory = new WebApplicationFactory<ScrapperApiMarker>();
+        return CreateScrapperFactory(null, settings);
+    }
 
-        using var factory = baseFactory.WithWebHostBuilder(builder =>
+    private static WebApplicationFactory<ScrapperApiMarker> CreateScrapperFactory(Action<IServiceCollection>? inspectServices, params (string Key, string Value)[] settings)
+    {
+        var baseFactory = new WebApplicationFactory<ScrapperApiMarker>();
+
+        return baseFactory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("access-type", accessType);
             builder.UseSetting("ConnectionStrings:DefaultConnection", "Host=localhost;Database=fake");
+
+            foreach (var (key, value) in settings)
+            {
+                builder.UseSetting(key, value);
+            }
+
             builder.ConfigureTestServices(services =>
             {
                 var hostedServices = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();
@@ -30,12 +38,60 @@ public class ConfigurationTests
                 {
                     services.Remove(descriptor);
                 }
+
+                inspectServices?.Invoke(services);
             });
         });
+    }
 
-        using var scope = factory.Services.CreateScope();
+    private static async Task<ServiceDescriptor> GetMessageSenderDescriptorAsync(string? notificationType = null)
+    {
+        List<ServiceDescriptor> descriptors = [];
+        var settings = notificationType == null
+            ? Array.Empty<(string Key, string Value)>()
+            : [("NotificationType", notificationType)];
+
+        await using var factory = CreateScrapperFactory(
+            services => descriptors = services.Where(d => d.ServiceType == typeof(IMessageSender)).ToList(),
+            settings);
+
+        _ = factory.Services;
+
+        return Assert.Single(descriptors);
+    }
+
+    [Theory]
+    [InlineData("SQL", typeof(SqlLinkRepository))]
+    [InlineData("ORM", typeof(OrmLinkRepository))]
+    public async Task AccessTypeConfiguration_ShouldResolveCorrectImplementation(string accessType, Type expectedType)
+    {
+        await using var factory = CreateScrapperFactory(("access-type", accessType));
+
+        await using var scope = factory.Services.CreateAsyncScope();
         var resolvedRepository = scope.ServiceProvider.GetRequiredService<ILinkRepository>();
 
         Assert.IsType(expectedType, resolvedRepository);
+    }
+
+    [Fact]
+    public async Task NotificationTypeConfiguration_ShouldUseKafkaByDefault()
+    {
+        var descriptor = await GetMessageSenderDescriptorAsync();
+
+        Assert.Equal(typeof(KafkaMessageSender), descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+    }
+
+    [Theory]
+    [InlineData("Kafka", typeof(KafkaMessageSender))]
+    [InlineData("kafka", typeof(KafkaMessageSender))]
+    [InlineData("HTTP", typeof(BotUpdateSender))]
+    [InlineData("http", typeof(BotUpdateSender))]
+    public async Task NotificationTypeConfiguration_ShouldResolveExpectedMessageSender(string notificationType, Type expectedType)
+    {
+        var descriptor = await GetMessageSenderDescriptorAsync(notificationType);
+
+        Assert.Equal(expectedType, descriptor.ImplementationType);
+        Assert.Equal(expectedType == typeof(KafkaMessageSender) ? ServiceLifetime.Singleton : ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 }

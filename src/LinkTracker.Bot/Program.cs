@@ -1,3 +1,4 @@
+using Confluent.SchemaRegistry;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Clients;
 using LinkTracker.Bot.Commands;
@@ -9,8 +10,13 @@ using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddOptions<BotApplicationOptions>()
+    .Bind(builder.Configuration)
+    .ValidateOnStart();
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
+builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+var applicationOptions = builder.Configuration.Get<BotApplicationOptions>() ?? new BotApplicationOptions();
 
 builder.Services.AddMemoryCache();
 
@@ -31,16 +37,23 @@ builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
         client.Timeout = TimeSpan.FromSeconds(10);
     }
 );
-var notificationType = builder.Configuration["NotificationType"] ?? "Kafka";
 
 builder.Services.AddSingleton<NotificationQueue>();
 
-if (notificationType.Equals("Kafka", StringComparison.OrdinalIgnoreCase))
+if (applicationOptions.NotificationType == NotificationTransport.Kafka)
 {
-    builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
     builder.Services.AddHostedService<KafkaConsumerService>();
 }
 
+builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<KafkaOptions>>().Value;
+
+    var registryUrl = options.SchemaRegistryUrl ?? "http://localhost:8082";
+
+    var config = new SchemaRegistryConfig { Url = registryUrl };
+    return new CachedSchemaRegistryClient(config);
+});
 builder.Services.AddTransient<IBotCommand, StartCommand>();
 builder.Services.AddTransient<IBotCommand, HelpCommand>();
 builder.Services.AddTransient<IBotCommand, ListCommand>();

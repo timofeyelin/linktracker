@@ -323,12 +323,28 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
                            WHERE id = @Id;
                            """;
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rowsAffected = await connection.ExecuteAsync(new CommandDefinition(sql, new { Id = id, NewUpdatedAt = newUpdatedAt }, cancellationToken: cancellationToken));
-
-        if (rowsAffected == 0)
+        var ownsConnection = transactionContext.Connection == null;
+        var connection = await GetConnectionAsync(cancellationToken);
+        try
         {
-            logger.LogWarning("SQL Update проигнорирован: запись ссылки с ID {LinkId} отсутствует", id);
+            var rowsAffected = await connection.ExecuteAsync(
+                new CommandDefinition(
+                    sql,
+                    new { Id = id, NewUpdatedAt = newUpdatedAt },
+                    GetTransaction(),
+                    cancellationToken: cancellationToken));
+
+            if (rowsAffected == 0)
+            {
+                logger.LogWarning("SQL Update проигнорирован: запись ссылки с ID {LinkId} отсутствует", id);
+            }
+        }
+        finally
+        {
+            if (ownsConnection)
+            {
+                await connection.DisposeAsync();
+            }
         }
     }
 
@@ -340,12 +356,28 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
                            WHERE id = @Id;
                            """;
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rowsAffected = await connection.ExecuteAsync(new CommandDefinition(sql, new { Id = id, CheckedAt = checkedAt }, cancellationToken: cancellationToken));
-
-        if (rowsAffected == 0)
+        var ownsConnection = transactionContext.Connection == null;
+        var connection = await GetConnectionAsync(cancellationToken);
+        try
         {
-            logger.LogWarning("SQL Update проигнорирован: запись ссылки с ID {LinkId} отсутствует", id);
+            var rowsAffected = await connection.ExecuteAsync(
+                new CommandDefinition(
+                    sql,
+                    new { Id = id, CheckedAt = checkedAt },
+                    GetTransaction(),
+                    cancellationToken: cancellationToken));
+
+            if (rowsAffected == 0)
+            {
+                logger.LogWarning("SQL Update проигнорирован: запись ссылки с ID {LinkId} отсутствует", id);
+            }
+        }
+        finally
+        {
+            if (ownsConnection)
+            {
+                await connection.DisposeAsync();
+            }
         }
     }
 
@@ -362,16 +394,32 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
                            WHERE id = ANY(@Ids);
                            """;
 
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        var rowsAffected = await connection.ExecuteAsync(new CommandDefinition(sql, new { CheckedAt = checkedAt, Ids = ids.ToArray() }, cancellationToken: cancellationToken));
+        var ownsConnection = transactionContext.Connection == null;
+        var connection = await GetConnectionAsync(cancellationToken);
+        try
+        {
+            var rowsAffected = await connection.ExecuteAsync(
+                new CommandDefinition(
+                    sql,
+                    new { CheckedAt = checkedAt, Ids = ids.ToArray() },
+                    GetTransaction(),
+                    cancellationToken: cancellationToken));
 
-        if (rowsAffected == 0)
-        {
-            logger.LogWarning("Пакетный SQL Update проигнорирован: не найдено ссылок для обновления");
+            if (rowsAffected == 0)
+            {
+                logger.LogWarning("Пакетный SQL Update проигнорирован: не найдено ссылок для обновления");
+            }
+            else
+            {
+                logger.LogDebug("Пакетный SQL Update last_checked_at выполнен для {RowsAffected} ссылок", rowsAffected);
+            }
         }
-        else
+        finally
         {
-            logger.LogDebug("Пакетный SQL Update last_checked_at выполнен для {RowsAffected} ссылок", rowsAffected);
+            if (ownsConnection)
+            {
+                await connection.DisposeAsync();
+            }
         }
     }
 

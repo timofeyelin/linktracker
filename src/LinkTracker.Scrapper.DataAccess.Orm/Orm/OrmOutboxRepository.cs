@@ -34,7 +34,7 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
         var entities = await dbContext.OutboxMessages
             .FromSql($"""
                       SELECT * FROM outbox_messages 
-                      WHERE processed_at IS NULL AND error_text IS NULL 
+                      WHERE processed_at IS NULL 
                       ORDER BY created_at 
                       LIMIT {batchSize} 
                       FOR UPDATE SKIP LOCKED
@@ -58,15 +58,6 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
             .Where(x => x.Id == id)
             .ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.ProcessedAt, DateTimeOffset.UtcNow),
-                cancellationToken);
-    }
-
-    public async Task MarkAsFailedAsync(Guid id, string error, CancellationToken cancellationToken = default)
-    {
-        await dbContext.OutboxMessages
-            .Where(x => x.Id == id)
-            .ExecuteUpdateAsync(s => s
-                    .SetProperty(p => p.Error, error),
                 cancellationToken);
     }
 }

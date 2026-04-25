@@ -26,9 +26,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasColumnType("jsonb")
                 .IsRequired();
 
+            entity.Property(e => e.Error)
+                .HasColumnName("error_text");
+
             entity.HasIndex(e => e.CreatedAt)
                 .HasDatabaseName("ix_outbox_unprocessed")
-                .HasFilter("processed_at IS NULL AND error_text IS NULL");
+                .HasFilter("processed_at IS NULL");
         });
 
         modelBuilder.Entity<TgChatEntity>(entity =>

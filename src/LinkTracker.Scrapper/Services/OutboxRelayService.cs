@@ -39,6 +39,7 @@ public class OutboxRelayService(IServiceProvider serviceProvider, ILogger<Outbox
 
         if (messages.Count == 0)
         {
+            await unitOfWork.CommitAsync(cancellationToken);
             return;
         }
 
@@ -60,9 +61,7 @@ public class OutboxRelayService(IServiceProvider serviceProvider, ILogger<Outbox
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Outbox: Ошибка отправки сообщения {MessageId} в брокер.", message.Id);
-
-                await unitOfWork.Outboxes.MarkAsFailedAsync(message.Id, ex.Message, cancellationToken);
+                logger.LogError(ex, "Outbox: Ошибка отправки сообщения {MessageId} в брокер. Сообщение останется неотправленным и будет повторено.", message.Id);
             }
         }
 

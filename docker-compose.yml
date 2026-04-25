@@ -77,6 +77,11 @@ services:
         CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       networks:
         - backend
+      healthcheck:
+        test: [ "CMD-SHELL", "kafka-topics --bootstrap-server localhost:9093 --list" ]
+        interval: 5s
+        timeout: 10s
+        retries: 10
 
   kafka-3:
       image: confluentinc/cp-kafka:latest
@@ -96,11 +101,20 @@ services:
         CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       networks:
         - backend
+      healthcheck:
+        test: [ "CMD-SHELL", "kafka-topics --bootstrap-server localhost:9094 --list" ]
+        interval: 5s
+        timeout: 10s
+        retries: 10
   init-kafka:
       image: confluentinc/cp-kafka:latest
       container_name: init-kafka
       depends_on:
         kafka-1:
+          condition: service_healthy
+        kafka-2:
+          condition: service_healthy
+        kafka-3:
           condition: service_healthy
       networks:
         - backend

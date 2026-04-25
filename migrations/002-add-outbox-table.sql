@@ -13,4 +13,4 @@ create table outbox_messages
 );
 
 create index ix_outbox_unprocessed on outbox_messages (created_at)
-    where processed_at is null and error_text is null;
+    where processed_at is null;

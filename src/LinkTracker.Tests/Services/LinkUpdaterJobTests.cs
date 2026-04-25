@@ -1,4 +1,6 @@
+using System.Text.Json;
 using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.DTO;
 using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Services;
@@ -16,10 +18,13 @@ public class LinkUpdaterJobTests
     private readonly IJobExecutionContext _contextMock;
     private readonly IGithubClient _githubClientMock;
     private readonly LinkUpdaterJob _job;
+    private readonly ILinkRepository _linkRepositoryMock;
     private readonly ILinkService _linkServiceMock;
     private readonly ILogger<LinkUpdaterJob> _loggerMock;
     private readonly IMessageSender _messageSenderMock;
+    private readonly IOutboxRepository _outboxRepositoryMock;
     private readonly IStackOverflowClient _stackOverflowClientMock;
+    private readonly IUnitOfWork _unitOfWorkMock;
 
     public LinkUpdaterJobTests()
     {
@@ -30,6 +35,12 @@ public class LinkUpdaterJobTests
         _messageSenderMock = Substitute.For<IMessageSender>();
         _contextMock = Substitute.For<IJobExecutionContext>();
 
+        _unitOfWorkMock = Substitute.For<IUnitOfWork>();
+        _outboxRepositoryMock = Substitute.For<IOutboxRepository>();
+        _linkRepositoryMock = Substitute.For<ILinkRepository>();
+        _unitOfWorkMock.Outboxes.Returns(_outboxRepositoryMock);
+        _unitOfWorkMock.Links.Returns(_linkRepositoryMock);
+
         _contextMock.CancellationToken.Returns(CancellationToken.None);
 
         var services = new ServiceCollection();
@@ -38,6 +49,7 @@ public class LinkUpdaterJobTests
         services.AddScoped(_ => _githubClientMock);
         services.AddScoped(_ => _stackOverflowClientMock);
         services.AddScoped(_ => _messageSenderMock);
+        services.AddScoped(_ => _unitOfWorkMock);
         services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
         services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
         var provider = services.BuildServiceProvider();
@@ -75,13 +87,12 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.Received(1).SendAsync(
-            Arg.Any<LinkUpdate>(),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(
+            Arg.Any<OutboxMessage>(), Arg.Any<CancellationToken>());
 
-        await _messageSenderMock.Received().SendAsync(
-            Arg.Is<LinkUpdate>(u => u.ChatIds.Contains(111) && !u.ChatIds.Contains(222) && u.Description.Contains("New Issue")),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received().AddAsync(
+            Arg.Is<OutboxMessage>(o => o.Payload.Contains("111") && !o.Payload.Contains("222") && o.Payload.Contains("New Issue")),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -107,9 +118,9 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.Received(1).SendAsync(
-            Arg.Is<LinkUpdate>(u => u.Description.Contains("Pull Request") && u.Description.Contains("New PR")),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(
+            Arg.Is<OutboxMessage>(o => o.Payload.Contains("Pull Request") && o.Payload.Contains("New PR")),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -144,11 +155,11 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.Received(1).SendAsync(
-            Arg.Is<LinkUpdate>(u => u.ChatIds.Contains(111) && u.ChatIds.Contains(222) && u.ChatIds.Length == 2),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(
+            Arg.Is<OutboxMessage>(o => o.Payload.Contains("111") && o.Payload.Contains("222")),
+            Arg.Any<CancellationToken>());
 
-        await _linkServiceMock.Received(1).UpdateLinkLastUpdatedAsync(
+        await _linkRepositoryMock.Received(1).UpdateLinkLastUpdatedAsync(
             1,
             Arg.Any<DateTimeOffset>(),
             Arg.Any<CancellationToken>());
@@ -209,9 +220,9 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.Received(1).SendAsync(
-            Arg.Is<LinkUpdate>(u => u.Description.Contains("How to test ef?") && u.Description.Contains("AnswerAuthor")),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(
+            Arg.Is<OutboxMessage>(o => o.Payload.Contains("How to test ef?") && o.Payload.Contains("AnswerAuthor")),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -237,9 +248,9 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.Received(1).SendAsync(
-            Arg.Is<LinkUpdate>(u => u.Description.Contains("...") && !u.Description.Contains(new string('a', 300))),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(
+            Arg.Is<OutboxMessage>(o => o.Payload.Contains("...") && !o.Payload.Contains(new string('a', 300))),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -264,9 +275,8 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.DidNotReceive().SendAsync(
-            Arg.Any<LinkUpdate>(),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.DidNotReceive().AddAsync(
+            Arg.Any<OutboxMessage>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -290,12 +300,12 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _messageSenderMock.Received(1).SendAsync(
-            Arg.Is<LinkUpdate>(update =>
-                update.Url == fakeUrl &&
-                update.ChatIds.Contains(111) &&
-                update.Description.Contains("Это новый тестовый комментарий") &&
-                update.Description.Contains("AwesomeUser")),
-            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(
+            Arg.Is<OutboxMessage>(o =>
+                JsonSerializer.Deserialize<LinkUpdate>(o.Payload, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Url == fakeUrl &&
+                o.Payload.Contains("111") &&
+                JsonSerializer.Deserialize<LinkUpdate>(o.Payload, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Description.Contains("Это новый тестовый комментарий") &&
+                JsonSerializer.Deserialize<LinkUpdate>(o.Payload, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Description.Contains("AwesomeUser")),
+            Arg.Any<CancellationToken>());
     }
 }

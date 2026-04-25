@@ -19,6 +19,7 @@
         <PackageReference Include="NSubstitute" Version="5.3.0"/>
         <PackageReference Include="Quartz" Version="3.16.1"/>
         <PackageReference Include="Quartz.Extensions.Hosting" Version="3.16.1"/>
+        <PackageReference Include="Testcontainers.Kafka" Version="4.11.0"/>
         <PackageReference Include="Testcontainers.PostgreSql" Version="4.11.0"/>
         <PackageReference Include="WireMock.Net" Version="2.2.0"/>
         <PackageReference Include="xunit" Version="2.5.3"/>
@@ -31,7 +32,9 @@
 
     <ItemGroup>
         <ProjectReference Include="..\LinkTracker.Bot\LinkTracker.Bot.csproj"/>
-        <ProjectReference Include="..\LinkTracker.Scrapper\LinkTracker.Scrapper.csproj"/>
+        <ProjectReference Include="..\LinkTracker.Scrapper\LinkTracker.Scrapper.csproj">
+            <Aliases>global,ScrapperApp</Aliases>
+        </ProjectReference>
     </ItemGroup>
     <ItemGroup>
         <None Include="..\..\migrations\**\*.sql">

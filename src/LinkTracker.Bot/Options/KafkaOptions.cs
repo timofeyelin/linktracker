@@ -7,4 +7,5 @@ public record KafkaOptions
     public string TopicName { get; init; } = "link-updates";
     public string DlqTopicName { get; init; } = "link-updates-dlq";
     public int MaxRetryCount { get; init; } = 3;
+    public string? SchemaRegistryUrl { get; init; } = "http://localhost:8082";
 }

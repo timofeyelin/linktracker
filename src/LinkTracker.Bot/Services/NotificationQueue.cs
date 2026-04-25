@@ -10,7 +10,7 @@ public class NotificationQueue
 
     public ChannelReader<NotificationMessage> Reader => _channel.Reader;
 
-    public async ValueTask EnqueueAsync(NotificationMessage message, CancellationToken cancellationToken = default)
+    public virtual async ValueTask EnqueueAsync(NotificationMessage message, CancellationToken cancellationToken = default)
     {
         await _channel.Writer.WriteAsync(message, cancellationToken);
     }

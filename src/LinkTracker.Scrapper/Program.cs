@@ -1,4 +1,5 @@
 using System.Net;
+using Confluent.SchemaRegistry;
 using Dapper;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Core.Abstractions;
@@ -19,9 +20,13 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
                        ?? throw new InvalidOperationException("Connection string is missing");
 builder.Services.AddNpgsqlDataSource(connectionString);
 
-var accessType = builder.Configuration["access-type"] ?? "SQL";
+builder.Services.AddOptions<ScrapperOptions>()
+    .Bind(builder.Configuration)
+    .ValidateOnStart();
 
-if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
+var scrapperOptions = builder.Configuration.Get<ScrapperOptions>() ?? new ScrapperOptions();
+
+if (scrapperOptions.AccessType == DataAccessType.SQL)
 {
     builder.Services.AddScoped<ISqlTransactionContext, SqlTransactionContext>();
     builder.Services.AddScoped<IUnitOfWork, SqlUnitOfWork>();
@@ -30,7 +35,7 @@ if (accessType.Equals("SQL", StringComparison.OrdinalIgnoreCase))
     builder.Services.AddScoped<ITagRepository, SqlTagRepository>();
     builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
 }
-else if (accessType.Equals("ORM", StringComparison.OrdinalIgnoreCase))
+else if (scrapperOptions.AccessType == DataAccessType.ORM)
 {
     builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     {
@@ -49,15 +54,18 @@ else
     throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
 }
 
-var notificationType = builder.Configuration["NotificationType"] ?? "Kafka";
-if (notificationType.Equals("Kafka", StringComparison.OrdinalIgnoreCase))
+builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+if (scrapperOptions.NotificationType == NotificationTransport.Kafka)
 {
-    builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
     builder.Services.AddSingleton<IMessageSender, KafkaMessageSender>();
+}
+else if (scrapperOptions.NotificationType == NotificationTransport.HTTP)
+{
+    builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
 }
 else
 {
-    builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
+    throw new InvalidOperationException("Неизвестный тип транспорта уведомлений. Укажите 'Kafka' или 'HTTP' в конфигурации.");
 }
 
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
@@ -140,7 +148,15 @@ builder
     )
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate })
     .AddStandardResilienceHandler();
+builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<KafkaOptions>>().Value;
 
+    var registryUrl = options.SchemaRegistryUrl ?? "http://localhost:8082";
+
+    var config = new SchemaRegistryConfig { Url = registryUrl };
+    return new CachedSchemaRegistryClient(config);
+});
 builder.Services.AddScoped<ITgChatService, TgChatService>();
 builder.Services.AddScoped<ILinkService, LinkService>();
 builder.Services.AddScoped<ITagService, TagService>();

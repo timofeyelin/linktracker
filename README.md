@@ -63,7 +63,7 @@ AI Agent Service
 Откройте терминал в папке проекта LinkTracker.Bot и выполните команды:
 
 dotnet user-secrets init
-dotnet user-secrets set "BotConfiguration:BotToken" "ВАШ_ТОКЕН_СЮДА"
+dotnet user-secrets set "BotOptions:BotToken" "ВАШ_ТОКЕН_СЮДА"
 
 3. Запуск бота
 Запустите проект из вашей IDE (Rider / Visual Studio) или выполните команду в корне решения:
@@ -135,3 +135,14 @@ dotnet run --project src/LinkTracker.Scrapper/LinkTracker.Scrapper.csproj
 
 Тесты используют Testcontainers и автоматически поднимают PostgreSQL в Docker:
 dotnet test
+
+### Kafka
+
+По умолчанию Scrapper отправляет уведомления через Kafka ('NotificationType=Kafka').
+Для локального запуска инфраструктуры:
+docker compose up -d
+
+Compose поднимает PostgreSQL, Liquibase migrations, Kafka cluster из 3 брокеров, Kafka UI, Schema Registry и создаёт топики:
+link-updates (основной топик уведомлений)
+link-updates-dlq (Dead Letter Queue)
+Топики созданы с partitions=3 и replication-factor=3, чтобы распределять нагрузку между брокерами и сохранять доступность сообщений при падении одного брокера.

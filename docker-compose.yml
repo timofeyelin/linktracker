@@ -152,6 +152,157 @@ services:
         condition: service_healthy
     networks:
       - backend
+
+  valkey-node-0:
+    image: valkey/valkey:8-alpine
+    container_name: valkey-node-0
+    command:
+      - valkey-server
+      - --port
+      - "6379"
+      - --cluster-enabled
+      - "yes"
+      - --cluster-config-file
+      - nodes.conf
+      - --cluster-node-timeout
+      - "5000"
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - bitnami
+      - --masterauth
+      - bitnami
+      - --protected-mode
+      - "no"
+      - --cluster-announce-ip
+      - 127.0.0.1
+      - --cluster-announce-port
+      - "6379"
+      - --cluster-announce-bus-port
+      - "16379"
+    volumes:
+      - valkey_official_shared_data-0:/data
+    ports:
+      - "6379:6379"
+      - "6380:6380"
+      - "6381:6381"
+      - "16379:16379"
+      - "16380:16380"
+      - "16381:16381"
+    networks:
+      - backend
+    healthcheck:
+      test: [ "CMD-SHELL", "valkey-cli -a bitnami ping | grep PONG" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey-node-1:
+    image: valkey/valkey:8-alpine
+    container_name: valkey-node-1
+    network_mode: "service:valkey-node-0"
+    command:
+      - valkey-server
+      - --port
+      - "6380"
+      - --cluster-enabled
+      - "yes"
+      - --cluster-config-file
+      - nodes.conf
+      - --cluster-node-timeout
+      - "5000"
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - bitnami
+      - --masterauth
+      - bitnami
+      - --protected-mode
+      - "no"
+      - --cluster-announce-ip
+      - 127.0.0.1
+      - --cluster-announce-port
+      - "6380"
+      - --cluster-announce-bus-port
+      - "16380"
+    volumes:
+      - valkey_official_shared_data-1:/data
+    depends_on:
+      - valkey-node-0
+    healthcheck:
+      test: [ "CMD-SHELL", "valkey-cli -p 6380 -a bitnami ping | grep PONG" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey-node-2:
+    image: valkey/valkey:8-alpine
+    container_name: valkey-node-2
+    network_mode: "service:valkey-node-0"
+    command:
+      - valkey-server
+      - --port
+      - "6381"
+      - --cluster-enabled
+      - "yes"
+      - --cluster-config-file
+      - nodes.conf
+      - --cluster-node-timeout
+      - "5000"
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - bitnami
+      - --masterauth
+      - bitnami
+      - --protected-mode
+      - "no"
+      - --cluster-announce-ip
+      - 127.0.0.1
+      - --cluster-announce-port
+      - "6381"
+      - --cluster-announce-bus-port
+      - "16381"
+    volumes:
+      - valkey_official_shared_data-2:/data
+    depends_on:
+      - valkey-node-0
+      - valkey-node-1
+    healthcheck:
+      test: [ "CMD-SHELL", "valkey-cli -p 6381 -a bitnami ping | grep PONG" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey-cluster-init:
+    image: valkey/valkey:8-alpine
+    container_name: valkey-cluster-init
+    network_mode: "service:valkey-node-0"
+    depends_on:
+      valkey-node-0:
+        condition: service_healthy
+      valkey-node-1:
+        condition: service_healthy
+      valkey-node-2:
+        condition: service_healthy
+    entrypoint: [ "/bin/sh", "-c" ]
+    command: |
+      "
+      if valkey-cli -p 6379 -a bitnami cluster info | grep -q 'cluster_state:ok'; then
+        echo 'Valkey cluster already initialized'
+      else
+        echo 'yes' | valkey-cli -a bitnami --cluster create 127.0.0.1:6379 127.0.0.1:6380 127.0.0.1:6381 --cluster-replicas 0
+      fi
+      "
+
 networks:
   backend:
     driver: bridge
+
+volumes:
+  valkey_official_shared_data-0:
+    driver: local
+  valkey_official_shared_data-1:
+    driver: local
+  valkey_official_shared_data-2:
+    driver: local

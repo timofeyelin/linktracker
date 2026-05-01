@@ -1,6 +1,7 @@
 using System.Net;
 using Confluent.SchemaRegistry;
 using Dapper;
+using FreeRedis;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.DataAccess.Orm.Orm;
@@ -24,34 +25,45 @@ builder.Services.AddOptions<ScrapperOptions>()
     .Bind(builder.Configuration)
     .ValidateOnStart();
 
+builder.Services.AddOptions<ValkeyOptions>()
+    .Bind(builder.Configuration.GetSection("Valkey"))
+    .Validate(
+        options => !options.Enabled || !string.IsNullOrWhiteSpace(options.Configuration),
+        "Требуется настройка Valkey, когда Valkey включён.")
+    .Validate(
+        options => !options.Enabled || options.Ttl > TimeSpan.Zero,
+        "Valkey TTL должен быть больше 0")
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<ILinksCacheService, ValkeyLinksCacheService>();
+
 var scrapperOptions = builder.Configuration.Get<ScrapperOptions>() ?? new ScrapperOptions();
 
-if (scrapperOptions.AccessType == DataAccessType.SQL)
+switch (scrapperOptions.AccessType)
 {
-    builder.Services.AddScoped<ISqlTransactionContext, SqlTransactionContext>();
-    builder.Services.AddScoped<IUnitOfWork, SqlUnitOfWork>();
-    builder.Services.AddScoped<ILinkRepository, SqlLinkRepository>();
-    builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
-    builder.Services.AddScoped<ITagRepository, SqlTagRepository>();
-    builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
-}
-else if (scrapperOptions.AccessType == DataAccessType.ORM)
-{
-    builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-    {
-        var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
-        options.UseNpgsql(dataSource)
-            .UseSnakeCaseNamingConvention();
-    });
-    builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
-    builder.Services.AddScoped<ITgChatRepository, OrmTgChatRepository>();
-    builder.Services.AddScoped<ILinkRepository, OrmLinkRepository>();
-    builder.Services.AddScoped<ITagRepository, OrmTagRepository>();
-    builder.Services.AddScoped<IOutboxRepository, OrmOutboxRepository>();
-}
-else
-{
-    throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
+    case DataAccessType.SQL:
+        builder.Services.AddScoped<ISqlTransactionContext, SqlTransactionContext>();
+        builder.Services.AddScoped<IUnitOfWork, SqlUnitOfWork>();
+        builder.Services.AddScoped<ILinkRepository, SqlLinkRepository>();
+        builder.Services.AddScoped<ITgChatRepository, SqlTgChatRepository>();
+        builder.Services.AddScoped<ITagRepository, SqlTagRepository>();
+        builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
+        break;
+    case DataAccessType.ORM:
+        builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
+            options.UseNpgsql(dataSource)
+                .UseSnakeCaseNamingConvention();
+        });
+        builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        builder.Services.AddScoped<ITgChatRepository, OrmTgChatRepository>();
+        builder.Services.AddScoped<ILinkRepository, OrmLinkRepository>();
+        builder.Services.AddScoped<ITagRepository, OrmTagRepository>();
+        builder.Services.AddScoped<IOutboxRepository, OrmOutboxRepository>();
+        break;
+    default:
+        throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
 }
 
 builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));

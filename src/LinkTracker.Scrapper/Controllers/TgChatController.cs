@@ -6,7 +6,7 @@ namespace LinkTracker.Scrapper.Controllers;
 
 [ApiController]
 [Route("tg-chat")]
-public class TgChatController(ITgChatService chatService, ILogger<TgChatController> logger) : ControllerBase
+public class TgChatController(ITgChatService chatService, ILinksCacheService linksCacheService, ILogger<TgChatController> logger) : ControllerBase
 {
     [HttpPost("{chatId}")]
     public async Task<IActionResult> RegisterChat([Required] long chatId, CancellationToken ct)
@@ -16,6 +16,7 @@ public class TgChatController(ITgChatService chatService, ILogger<TgChatControll
         await chatService.RegisterChatAsync(chatId, ct);
 
         logger.LogInformation("Чат {ChatId} успешно зарегистрирован", chatId);
+
         return Ok();
     }
 
@@ -25,8 +26,10 @@ public class TgChatController(ITgChatService chatService, ILogger<TgChatControll
         logger.LogInformation("Начато удаление чата {ChatId}", chatId);
 
         await chatService.DeleteChatAsync(chatId, ct);
+        await linksCacheService.InvalidateAsync(chatId, ct);
 
         logger.LogInformation("Чат {ChatId} успешно удален и все связанные данные стерты", chatId);
+
         return Ok();
     }
 }

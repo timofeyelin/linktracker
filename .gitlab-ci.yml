@@ -58,7 +58,11 @@ module_test:
     - name: docker:29.0.1-dind
       alias: docker
   before_script:
-    - curl -fsSL https://get.docker.com | sh
+    - |
+      if ! command -v docker >/dev/null 2>&1; then
+        curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-29.0.1.tgz" \
+          | tar -xz --strip-components=1 -C /usr/local/bin docker/docker
+      fi
     - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
     - |
       counter=0

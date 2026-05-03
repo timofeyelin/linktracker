@@ -6,6 +6,10 @@
 # dotenv files
 .env
 
+# Load test generated artifacts
+load-results/*
+!load-results/.gitkeep
+
 # User-specific files
 *.rsuser
 *.suo

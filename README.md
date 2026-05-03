@@ -146,3 +146,13 @@ Compose поднимает PostgreSQL, Liquibase migrations, Kafka cluster из 
 link-updates (основной топик уведомлений)
 link-updates-dlq (Dead Letter Queue)
 Топики созданы с partitions=3 и replication-factor=3, чтобы распределять нагрузку между брокерами и сохранять доступность сообщений при падении одного брокера.
+
+### Нагрузочное тестирование
+
+Smoke run:
+.\scripts\run-load-tests.ps1 -Seed -K6Runner docker -RampUp 5s -StageDuration 30s -WarmupDuration 5s -Vus 2
+
+Full run:
+.\scripts\run-load-tests.ps1 -Seed -K6Runner docker
+
+Отчет о результатах: docs/load-testing-report.md.

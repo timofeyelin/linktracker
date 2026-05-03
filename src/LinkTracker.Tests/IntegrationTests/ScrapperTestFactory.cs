@@ -21,7 +21,7 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
 
         if (string.IsNullOrEmpty(_ciConnectionString))
         {
-            _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
+            _dbContainer = new PostgreSqlBuilder(TestContainerImages.Postgres).WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
         }
     }
 

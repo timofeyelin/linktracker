@@ -38,9 +38,9 @@ public class KafkaTestFixture : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test_db").WithUsername("postgres").WithPassword("postgres").Build();
+        _dbContainer = new PostgreSqlBuilder(TestContainerImages.Postgres).WithDatabase("scrapper_test_db").WithUsername("postgres").WithPassword("postgres").Build();
 
-        _kafkaContainer = new KafkaBuilder("confluentinc/cp-kafka:7.4.0").Build();
+        _kafkaContainer = new KafkaBuilder(TestContainerImages.Kafka).Build();
 
         await Task.WhenAll(_dbContainer.StartAsync(), _kafkaContainer.StartAsync());
 

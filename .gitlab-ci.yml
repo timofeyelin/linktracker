@@ -40,6 +40,12 @@ module_test:
   image: mcr.microsoft.com/dotnet/sdk:9.0
   stage: test
   resource_group: integration-tests
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - unknown_failure
   needs:
     - job: module_test
   rules:
@@ -61,10 +67,17 @@ module_test:
   before_script:
     - |
       if ! command -v docker >/dev/null 2>&1; then
-        curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-29.0.1.tgz" \
-          | tar -xz --strip-components=1 -C /usr/local/bin docker/docker
+        for attempt in 1 2 3; do
+          curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-29.0.1.tgz" \
+            | tar -xz --strip-components=1 -C /usr/local/bin docker/docker && break
+
+          if [ "$attempt" -eq 3 ]; then
+            exit 1
+          fi
+
+          sleep 5
+        done
       fi
-    - echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
     - |
       counter=0
       while ! docker info --format '{{.ID}}' >/dev/null 2>&1; do
@@ -73,6 +86,18 @@ module_test:
           exit 1
         fi
         sleep 1
+      done
+    - |
+      for attempt in 1 2 3; do
+        if echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin; then
+          break
+        fi
+
+        if [ "$attempt" -eq 3 ]; then
+          exit 1
+        fi
+
+        sleep 5
       done
 
 integration_test_bot_config:

@@ -35,7 +35,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         if (string.IsNullOrEmpty(_ciConnectionString))
         {
-            _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
+            _dbContainer = new PostgreSqlBuilder(TestContainerImages.Postgres).WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
         }
 
         _valkeyPorts = GetFreeTcpPorts(3);
@@ -243,7 +243,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
     private static IContainer CreateValkeyClusterContainer(int port0, int port1, int port2)
     {
-        return new ContainerBuilder().WithImage("valkey/valkey:8-alpine").WithPortBinding(port0, port0).WithPortBinding(port1, port1).WithPortBinding(port2, port2).WithEntrypoint("/bin/sh").WithCommand("-c", "tail -f /dev/null").Build();
+        return new ContainerBuilder().WithImage(TestContainerImages.Valkey).WithPortBinding(port0, port0).WithPortBinding(port1, port1).WithPortBinding(port2, port2).WithEntrypoint("/bin/sh").WithCommand("-c", "tail -f /dev/null").Build();
     }
 
     private async Task InitializeValkeyClusterAsync()

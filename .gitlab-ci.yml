@@ -8,7 +8,6 @@ stages:
   - validate
   - test
 
-
 build:
   stage: build
   script:
@@ -37,10 +36,9 @@ module_test:
   script:
     - dotnet test --filter "Category!=Integration"
 
-integration_test:
+.integration_test_template:
   image: mcr.microsoft.com/dotnet/sdk:9.0
   stage: test
-  timeout: 30m
   needs:
     - job: module_test
   rules:
@@ -71,5 +69,33 @@ integration_test:
         fi
         sleep 1
       done
+
+integration_test_bot_config:
+  extends: .integration_test_template
   script:
-    - dotnet test --filter "Category=Integration"
+    - dotnet test --filter "Category=Integration&Group=BotConfig"
+
+integration_test_scrapper:
+  extends: .integration_test_template
+  script:
+    - dotnet test --filter "Category=Integration&Group=Scrapper"
+
+integration_test_tags:
+  extends: .integration_test_template
+  script:
+    - dotnet test --filter "Category=Integration&Group=Tags"
+
+integration_test_chats:
+  extends: .integration_test_template
+  script:
+    - dotnet test --filter "Category=Integration&Group=Chats"
+
+integration_test_valkey:
+  extends: .integration_test_template
+  script:
+    - dotnet test --filter "Category=Integration&Group=Valkey"
+
+integration_test_kafka:
+  extends: .integration_test_template
+  script:
+    - dotnet test --filter "Category=Integration&Group=Kafka"

@@ -66,6 +66,7 @@ public class KafkaTestFixture : IAsyncLifetime
 }
 
 [Trait("Category", "Integration")]
+[Trait("Group", "Kafka")]
 [Collection("Kafka_Integration_Tests")]
 public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<KafkaTestFixture>, IAsyncLifetime
 {

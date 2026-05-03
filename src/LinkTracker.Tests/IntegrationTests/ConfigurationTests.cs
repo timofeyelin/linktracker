@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 namespace LinkTracker.Tests.IntegrationTests;
 
 [Trait("Category", "Integration")]
+[Trait("Group", "BotConfig")]
 public class ConfigurationTests
 {
     private static WebApplicationFactory<ScrapperApiMarker> CreateScrapperFactory(params (string Key, string Value)[] settings)

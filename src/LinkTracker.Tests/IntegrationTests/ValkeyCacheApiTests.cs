@@ -9,6 +9,7 @@ using NSubstitute;
 namespace LinkTracker.Tests.IntegrationTests;
 
 [Trait("Category", "Integration")]
+[Trait("Group", "Valkey")]
 [Collection("Valkey")]
 public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
 {

@@ -8,6 +8,7 @@ using NSubstitute;
 namespace LinkTracker.Tests.IntegrationTests;
 
 [Trait("Category", "Integration")]
+[Trait("Group", "Chats")]
 [Collection("Database")]
 public class TgChatApiTests(ScrapperTestFactory factory)
 {

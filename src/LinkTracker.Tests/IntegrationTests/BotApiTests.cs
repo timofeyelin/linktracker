@@ -13,6 +13,8 @@ using Telegram.Bot;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
+[Trait("Category", "Integration")]
+[Trait("Group", "BotConfig")]
 public class BotApiTests : IClassFixture<WebApplicationFactory<BotApiMarker>>
 {
     private readonly HttpClient _client;

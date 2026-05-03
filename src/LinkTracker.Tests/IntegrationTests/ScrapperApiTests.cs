@@ -14,6 +14,7 @@ using NSubstitute;
 namespace LinkTracker.Tests.IntegrationTests;
 
 [Trait("Category", "Integration")]
+[Trait("Group", "Scrapper")]
 [Collection("Database")]
 public class ScrapperApiTests(ScrapperTestFactory factory)
 {

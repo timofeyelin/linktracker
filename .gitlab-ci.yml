@@ -39,6 +39,7 @@ module_test:
 .integration_test_template:
   image: mcr.microsoft.com/dotnet/sdk:9.0
   stage: test
+  resource_group: integration-tests
   needs:
     - job: module_test
   rules:

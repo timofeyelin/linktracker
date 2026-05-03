@@ -178,21 +178,22 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
             TimeSpan.FromMinutes(1)
         );
 
-        var firstResponse = await client.SendAsync(CreateLinksRequest(HttpMethod.Get, "/links", chatId));
+        var firstBody = await GetLinksAsync(client, chatId);
 
-        firstResponse.EnsureSuccessStatusCode();
+        Assert.Equal(1, firstBody.Size);
+        Assert.Contains(firstBody.Links, item => item.Url.ToString() == cachedLink);
+
+        var warmupBody = await GetLinksAsync(client, chatId);
+
+        Assert.Equal(1, warmupBody.Size);
+        Assert.Contains(warmupBody.Links, item => item.Url.ToString() == cachedLink);
 
         await factory.ResetValkeyCommandStatsAsync();
 
-        var secondResponse = await client.SendAsync(CreateLinksRequest(HttpMethod.Get, "/links", chatId));
+        var measuredBody = await GetLinksAsync(client, chatId);
 
-        secondResponse.EnsureSuccessStatusCode();
-
-        var body = await secondResponse.Content.ReadFromJsonAsync<ListLinksResponse>();
-
-        Assert.NotNull(body);
-        Assert.Equal(1, body.Size);
-        Assert.Contains(body.Links, item => item.Url.ToString() == cachedLink);
+        Assert.Equal(1, measuredBody.Size);
+        Assert.Contains(measuredBody.Links, item => item.Url.ToString() == cachedLink);
 
         var getCommandCalls = await factory.GetValkeyGetCommandCountAsync();
 

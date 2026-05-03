@@ -40,6 +40,7 @@ module_test:
 integration_test:
   image: mcr.microsoft.com/dotnet/sdk:9.0
   stage: test
+  timeout: 30m
   needs:
     - job: module_test
   rules:

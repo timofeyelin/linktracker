@@ -13,11 +13,7 @@ public class UpdateHandler : IUpdateHandler
     private readonly Dictionary<UserState, IStateHandler> _stateHandlers;
     private readonly IUserStateManager _stateManager;
 
-    public UpdateHandler(
-        IEnumerable<IBotCommand> commands,
-        IEnumerable<IStateHandler> stateHandlers,
-        ILogger<UpdateHandler> logger,
-        IUserStateManager stateManager)
+    public UpdateHandler(IEnumerable<IBotCommand> commands, IEnumerable<IStateHandler> stateHandlers, ILogger<UpdateHandler> logger, IUserStateManager stateManager)
     {
         _logger = logger;
         _stateManager = stateManager;

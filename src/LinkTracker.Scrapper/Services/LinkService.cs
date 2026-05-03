@@ -9,8 +9,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
 {
     public async Task<TrackedLink?> AddLinkAsync(long chatId, string url, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Начато добавление ссылки {Url} для чата {ChatId}. Теги: {Tags}, Фильтры: {Filters}",
-            url, chatId, tags, filters);
+        logger.LogDebug("Начато добавление ссылки {Url} для чата {ChatId}. Теги: {Tags}, Фильтры: {Filters}", url, chatId, tags, filters);
 
         if (!await chatRepository.ExistsAsync(chatId, cancellationToken))
         {
@@ -39,8 +38,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
             throw new LinkAlreadyTrackedException(url);
         }
 
-        logger.LogDebug("Ссылка {Url} успешно поставлена на отслеживание для чата {ChatId}. ID ссылки: {LinkId}",
-            url, chatId, link.Id);
+        logger.LogDebug("Ссылка {Url} успешно поставлена на отслеживание для чата {ChatId}. ID ссылки: {LinkId}", url, chatId, link.Id);
 
         return link;
     }
@@ -63,16 +61,14 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
             throw new LinkNotFoundException(url);
         }
 
-        logger.LogDebug("Ссылка {Url} успешно удалена для чата {ChatId}. ID удаленной ссылки: {LinkId}",
-            url, chatId, removedLink.Id);
+        logger.LogDebug("Ссылка {Url} успешно удалена для чата {ChatId}. ID удаленной ссылки: {LinkId}", url, chatId, removedLink.Id);
 
         return removedLink;
     }
 
     public async Task<List<TrackedLink>> GetLinksAsync(long chatId, string[]? tags, int limit, int offset, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Запрос списка ссылок для чата {ChatId}. Фильтр по тегам: {Tags}, Limit: {Limit}, Offset: {Offset}",
-            chatId, tags ?? Array.Empty<string>(), limit, offset);
+        logger.LogDebug("Запрос списка ссылок для чата {ChatId}. Фильтр по тегам: {Tags}, Limit: {Limit}, Offset: {Offset}", chatId, tags ?? Array.Empty<string>(), limit, offset);
 
         if (!await chatRepository.ExistsAsync(chatId, cancellationToken))
         {
@@ -98,8 +94,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
 
     public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Обновление времени проверки для ссылки {LinkId}. Новое значение: {NewUpdatedAt}",
-            id, newUpdatedAt);
+        logger.LogDebug("Обновление времени проверки для ссылки {LinkId}. Новое значение: {NewUpdatedAt}", id, newUpdatedAt);
 
         await linkRepository.UpdateLinkLastUpdatedAsync(id, newUpdatedAt, cancellationToken);
 
@@ -108,8 +103,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
 
     public async Task UpdateLinkCheckedAtAsync(long id, DateTimeOffset checkedAt, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Обновление last_checked_at для ссылки {LinkId}. Значение: {CheckedAt}",
-            id, checkedAt);
+        logger.LogDebug("Обновление last_checked_at для ссылки {LinkId}. Значение: {CheckedAt}", id, checkedAt);
 
         await linkRepository.UpdateLinkCheckedAtAsync(id, checkedAt, cancellationToken);
 
@@ -133,8 +127,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
 
     public async Task<List<LinkForUpdate>> GetLinksForUpdateAsync(int batchSize, TimeSpan expirationTime, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Запрос ссылок для обновления. BatchSize: {BatchSize}, ExpirationTime: {ExpirationTime}",
-            batchSize, expirationTime);
+        logger.LogDebug("Запрос ссылок для обновления. BatchSize: {BatchSize}, ExpirationTime: {ExpirationTime}", batchSize, expirationTime);
 
         var links = await linkRepository.GetLinksForUpdateAsync(batchSize, expirationTime, cancellationToken);
 
@@ -166,11 +159,9 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
         {
             "github.com" => segments.Length >= 2,
 
-            "stackoverflow.com" => segments.Length >= 2 &&
-                                   segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) &&
-                                   long.TryParse(segments[1], out _),
+            "stackoverflow.com" => segments.Length >= 2 && segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) && long.TryParse(segments[1], out _),
 
-            _ => false
+            _ => false,
         };
     }
 }

@@ -9,7 +9,7 @@ public static class ReplyMessages
     // {0} - Имя пользователя
     public const string StartWelcomeTemplate = "Привет, {0}! Я помогу тебе отслеживать обновления по ссылкам. Введи /help для списка команд.";
 
-    //  Команда /help 
+    //  Команда /help
     public const string HelpHeader = "Доступные команды:\n";
 
     //  Команда /list
@@ -24,7 +24,7 @@ public static class ReplyMessages
     public const string ListTagLinksHeaderTemplate = "Ссылки с тегом '{0}':";
     public const string ListError = "Произошла ошибка при получении списка ссылок. Возможно, вы еще не зарегистрированы (/start).";
 
-    // Команда /track 
+    // Команда /track
     public const string TrackInvalidUrlFormat = "Некорректный формат ссылки.";
     public const string TrackLinkAlreadyTracked = "Эта ссылка уже отслеживается.";
     public const string TrackEnterTags = "Ссылка принята! Теперь введите теги через запятую (или /skip):";
@@ -33,7 +33,7 @@ public static class ReplyMessages
     public const string TrackSuccess = "Ссылка успешно добавлена в список отслеживаемых!";
     public const string TrackServerError = "Произошла ошибка при сохранении ссылки на сервере.";
 
-    // Команда /untrack 
+    // Команда /untrack
     public const string UntrackSuccess = "Ссылка успешно удалена.";
     public const string UntrackNotFound = "Такой ссылки нет в вашем списке отслеживаемых.";
     public const string UntrackServerError = "Произошла ошибка при обращении к серверу. Ссылка не была удалена, пожалуйста, попробуйте позже.";

@@ -27,8 +27,7 @@ public class HelpCommandTests
         helpCommandMock.Command.Returns("/help");
         helpCommandMock.Description.Returns("Показать список доступных команд");
 
-        _commandProviderMock.GetAvailableCommands()
-            .Returns(new[] { startCommandMock, helpCommandMock });
+        _commandProviderMock.GetAvailableCommands().Returns(new[] { startCommandMock, helpCommandMock });
 
         _helpCommand = new HelpCommand(_commandProviderMock);
     }
@@ -36,19 +35,19 @@ public class HelpCommandTests
     [Fact]
     public async Task HelpCommand_ShouldSendListOfCommands()
     {
-        var message = new Message { Chat = new Chat { Id = 12345 }, Text = "/help" };
+        var message = new Message
+        {
+            Chat = new Chat { Id = 12345 },
+            Text = "/help",
+        };
 
         await _helpCommand.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
-        await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req =>
-                req.Text != null &&
-                req.Text.Contains(ReplyMessages.HelpHeader) &&
-                req.Text.Contains("/start") &&
-                req.Text.Contains("Запуск бота") &&
-                req.Text.Contains("/help") &&
-                req.Text.Contains("Показать список доступных команд")),
-            Arg.Any<CancellationToken>()
-        );
+        await _botClientMock
+            .Received(1)
+            .SendRequest(
+                Arg.Is<SendMessageRequest>(req => req.Text != null && req.Text.Contains(ReplyMessages.HelpHeader) && req.Text.Contains("/start") && req.Text.Contains("Запуск бота") && req.Text.Contains("/help") && req.Text.Contains("Показать список доступных команд")),
+                Arg.Any<CancellationToken>()
+            );
     }
 }

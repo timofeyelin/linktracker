@@ -46,8 +46,7 @@ public class GithubClient(HttpClient httpClient, ILogger<GithubClient> logger) :
 
         if (result != null)
         {
-            logger.LogInformation("Данные репозитория {Owner}/{Repo} успешно получены. Дата последнего обновления: {PushedAt}",
-                owner, repo, result.PushedAt);
+            logger.LogInformation("Данные репозитория {Owner}/{Repo} успешно получены. Дата последнего обновления: {PushedAt}", owner, repo, result.PushedAt);
         }
 
         return result;

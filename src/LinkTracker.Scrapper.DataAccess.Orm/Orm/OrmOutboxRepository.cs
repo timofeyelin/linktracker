@@ -17,7 +17,7 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
             Payload = message.Payload,
             CreatedAt = message.CreatedAt,
             ProcessedAt = message.ProcessedAt,
-            Error = message.Error
+            Error = message.Error,
         };
 
         dbContext.OutboxMessages.Add(entity);
@@ -31,33 +31,33 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
             throw new InvalidOperationException("GetUnprocessedMessagesAsync должен вызываться внутри транзакции UnitOfWork!");
         }
 
-        var entities = await dbContext.OutboxMessages
-            .FromSql($"""
-                      SELECT * FROM outbox_messages 
-                      WHERE processed_at IS NULL 
-                      ORDER BY created_at 
-                      LIMIT {batchSize} 
-                      FOR UPDATE SKIP LOCKED
-                      """)
+        var entities = await dbContext
+            .OutboxMessages.FromSql(
+                $"""
+                SELECT * FROM outbox_messages 
+                WHERE processed_at IS NULL 
+                ORDER BY created_at 
+                LIMIT {batchSize} 
+                FOR UPDATE SKIP LOCKED
+                """
+            )
             .ToListAsync(cancellationToken);
 
-        return entities.Select(e => new OutboxMessage
-        {
-            Id = e.Id,
-            EventType = Enum.Parse<OutboxEventType>(e.EventType, true),
-            Payload = e.Payload,
-            CreatedAt = e.CreatedAt,
-            ProcessedAt = e.ProcessedAt,
-            Error = e.Error
-        }).ToList();
+        return entities
+            .Select(e => new OutboxMessage
+            {
+                Id = e.Id,
+                EventType = Enum.Parse<OutboxEventType>(e.EventType, true),
+                Payload = e.Payload,
+                CreatedAt = e.CreatedAt,
+                ProcessedAt = e.ProcessedAt,
+                Error = e.Error,
+            })
+            .ToList();
     }
 
     public async Task MarkAsProcessedAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await dbContext.OutboxMessages
-            .Where(x => x.Id == id)
-            .ExecuteUpdateAsync(s => s
-                    .SetProperty(p => p.ProcessedAt, DateTimeOffset.UtcNow),
-                cancellationToken);
+        await dbContext.OutboxMessages.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ProcessedAt, DateTimeOffset.UtcNow), cancellationToken);
     }
 }

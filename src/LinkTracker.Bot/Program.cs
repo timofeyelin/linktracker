@@ -10,9 +10,7 @@ using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOptions<BotApplicationOptions>()
-    .Bind(builder.Configuration)
-    .ValidateOnStart();
+builder.Services.AddOptions<BotApplicationOptions>().Bind(builder.Configuration).ValidateOnStart();
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
 builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
@@ -23,14 +21,16 @@ builder.Services.AddMemoryCache();
 builder
     .Services.AddHttpClient("telegram_bot_client")
     .RemoveAllLoggers()
-    .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
+    .AddTypedClient<ITelegramBotClient>(
+        (httpClient, sp) =>
         {
             var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
 
             return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
         }
     );
-builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
+builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>(
+    (sp, client) =>
     {
         var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
         client.BaseAddress = new Uri(opts.BaseAddress);
@@ -78,7 +78,5 @@ app.Run();
 
 namespace LinkTracker.Bot
 {
-    public class BotApiMarker
-    {
-    }
+    public class BotApiMarker { }
 }

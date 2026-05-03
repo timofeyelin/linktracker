@@ -7,8 +7,7 @@ public class BotClient(HttpClient httpClient, ILogger<BotClient> logger) : IBotC
 {
     public async Task SendUpdateAsync(LinkUpdate update, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("Начата отправка уведомления об обновлении ссылки {Url} для {ChatCount} чатов",
-            update.Url, update.ChatIds.Length);
+        logger.LogInformation("Начата отправка уведомления об обновлении ссылки {Url} для {ChatCount} чатов", update.Url, update.ChatIds.Length);
 
         var response = await httpClient.PostAsJsonAsync("/updates", update, cancellationToken);
 

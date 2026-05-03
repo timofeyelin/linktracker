@@ -33,32 +33,33 @@ public class TrackCommandTests
     [Fact]
     public async Task ExecuteAsync_NoUrlProvided_ShouldPromptForUrlAndSetState()
     {
-        var message = new Message { Chat = new Chat { Id = _chatId }, Text = "/track" };
+        var message = new Message
+        {
+            Chat = new Chat { Id = _chatId },
+            Text = "/track",
+        };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
         _stateManagerMock.Received(1).SetState(_chatId, UserState.WaitingForTrackUrl);
 
-        await _botClientMock.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req =>
-                req.ChatId.Identifier == _chatId &&
-                req.Text.Contains(ReplyMessages.TrackEnterUrl)),
-            Arg.Any<CancellationToken>());
+        await _botClientMock.Received(1).SendRequest(Arg.Is<SendMessageRequest>(req => req.ChatId.Identifier == _chatId && req.Text.Contains(ReplyMessages.TrackEnterUrl)), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ExecuteAsync_UrlProvidedWithCommand_ShouldPassToHandler()
     {
         var url = "https://github.com/test/repo";
-        var message = new Message { Chat = new Chat { Id = _chatId }, Text = $"/track {url}" };
+        var message = new Message
+        {
+            Chat = new Chat { Id = _chatId },
+            Text = $"/track {url}",
+        };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
         _stateManagerMock.Received(1).SetState(_chatId, UserState.WaitingForTrackUrl);
 
-        await _stateHandlerMock.Received(1).HandleAsync(
-            _botClientMock,
-            Arg.Is<Message>(m => m.Text == url && m.Chat.Id == _chatId),
-            Arg.Any<CancellationToken>());
+        await _stateHandlerMock.Received(1).HandleAsync(_botClientMock, Arg.Is<Message>(m => m.Text == url && m.Chat.Id == _chatId), Arg.Any<CancellationToken>());
     }
 }

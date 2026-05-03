@@ -17,7 +17,5 @@ public class SqlUnitOfWork(ISqlTransactionContext transactionContext, ILinkRepos
         await transactionContext.CommitAsync(cancellationToken);
     }
 
-    public void Dispose()
-    {
-    }
+    public void Dispose() { }
 }

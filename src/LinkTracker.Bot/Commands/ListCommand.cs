@@ -41,9 +41,7 @@ public class ListCommand(IScrapperClient scrapperClient, ILogger<ListCommand> lo
             }
 
             var sb = new StringBuilder();
-            var headerText = targetTag == null
-                ? ReplyMessages.ListAllLinksHeader
-                : string.Format(ReplyMessages.ListTagLinksHeaderTemplate, targetTag);
+            var headerText = targetTag == null ? ReplyMessages.ListAllLinksHeader : string.Format(ReplyMessages.ListTagLinksHeaderTemplate, targetTag);
 
             sb.AppendLine(headerText);
             for (var i = 0; i < allLinks.Count; i++)

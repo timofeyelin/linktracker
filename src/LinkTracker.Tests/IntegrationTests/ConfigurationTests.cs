@@ -47,13 +47,9 @@ public class ConfigurationTests
     private static async Task<ServiceDescriptor> GetMessageSenderDescriptorAsync(string? notificationType = null)
     {
         List<ServiceDescriptor> descriptors = [];
-        var settings = notificationType == null
-            ? Array.Empty<(string Key, string Value)>()
-            : [("NotificationType", notificationType)];
+        var settings = notificationType == null ? Array.Empty<(string Key, string Value)>() : [("NotificationType", notificationType)];
 
-        await using var factory = CreateScrapperFactory(
-            services => descriptors = services.Where(d => d.ServiceType == typeof(IMessageSender)).ToList(),
-            settings);
+        await using var factory = CreateScrapperFactory(services => descriptors = services.Where(d => d.ServiceType == typeof(IMessageSender)).ToList(), settings);
 
         _ = factory.Services;
 

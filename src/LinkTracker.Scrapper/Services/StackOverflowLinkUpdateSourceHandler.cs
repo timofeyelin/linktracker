@@ -32,13 +32,18 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
             }
 
             var preview = TextFormatter.Truncate(answer.BodyMarkdown);
-            var description = $"Новый ответ от {answer.Owner?.DisplayName} к вопросу: {questionTitle}\n" +
-                              $"Дата: {answerDate:f}\n" +
-                              $"Превью: {preview}";
+            var description = $"Новый ответ от {answer.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {answerDate:f}\n" + $"Превью: {preview}";
 
             logger.LogDebug("Новый ответ в StackOverflow от {Author} к вопросу: {Title}", answer.Owner?.DisplayName, questionTitle);
 
-            updates.Add(new LinkUpdate { Id = link.Id, Url = link.Url, Description = description });
+            updates.Add(
+                new LinkUpdate
+                {
+                    Id = link.Id,
+                    Url = link.Url,
+                    Description = description,
+                }
+            );
         }
 
         var questionComments = await stackOverflowClient.GetQuestionCommentsAsync(link.Url, link.LastCheckedAt, cancellationToken);
@@ -51,13 +56,18 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
             }
 
             var preview = TextFormatter.Truncate(comment.BodyMarkdown);
-            var description = $"Новый комментарий от {comment.Owner?.DisplayName} к вопросу: {questionTitle}\n" +
-                              $"Дата: {commentDate:f}\n" +
-                              $"Превью: {preview}";
+            var description = $"Новый комментарий от {comment.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {commentDate:f}\n" + $"Превью: {preview}";
 
             logger.LogDebug("Новый комментарий в StackOverflow от {Author} к вопросу: {Title}", comment.Owner?.DisplayName, questionTitle);
 
-            updates.Add(new LinkUpdate { Id = link.Id, Url = link.Url, Description = description });
+            updates.Add(
+                new LinkUpdate
+                {
+                    Id = link.Id,
+                    Url = link.Url,
+                    Description = description,
+                }
+            );
         }
 
         var answerIds = answers.Select(a => a.AnswerId).ToArray();
@@ -73,7 +83,14 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
                 }
 
                 var preview = TextFormatter.Truncate(comment.BodyMarkdown);
-                updates.Add(new LinkUpdate { Id = link.Id, Url = link.Url, Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {commentDate:f}\nПревью: {preview}" });
+                updates.Add(
+                    new LinkUpdate
+                    {
+                        Id = link.Id,
+                        Url = link.Url,
+                        Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {commentDate:f}\nПревью: {preview}",
+                    }
+                );
             }
         }
 

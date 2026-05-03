@@ -11,30 +11,28 @@ namespace LinkTracker.Scrapper.Services;
 public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private readonly ILogger<ValkeyLinksCacheService> _logger;
 
     private readonly ValkeyOptions _options;
-    private readonly ILogger<ValkeyLinksCacheService> _logger;
     private readonly Lazy<RedisClient> _redisClient;
 
-    public ValkeyLinksCacheService(
-        IOptions<ValkeyOptions> options,
-        ILogger<ValkeyLinksCacheService> logger)
+    public ValkeyLinksCacheService(IOptions<ValkeyOptions> options, ILogger<ValkeyLinksCacheService> logger)
     {
-        this._options = options.Value;
-        this._logger = logger;
+        _options = options.Value;
+        _logger = logger;
 
-        _redisClient = new Lazy<RedisClient>(
-            CreateRedisClient,
-            LazyThreadSafetyMode.PublicationOnly);
+        _redisClient = new Lazy<RedisClient>(CreateRedisClient, LazyThreadSafetyMode.PublicationOnly);
     }
 
-    public async Task<ListLinksResponse> GetOrCreateAsync(
-        long chatId,
-        string[]? tags,
-        int limit,
-        int offset,
-        Func<Task<ListLinksResponse>> factory,
-        CancellationToken cancellationToken = default)
+    public void Dispose()
+    {
+        if (_redisClient.IsValueCreated)
+        {
+            _redisClient.Value.Dispose();
+        }
+    }
+
+    public async Task<ListLinksResponse> GetOrCreateAsync(long chatId, string[]? tags, int limit, int offset, Func<Task<ListLinksResponse>> factory, CancellationToken cancellationToken = default)
     {
         var isCacheableRequest = IsCacheableRequest(tags, limit, offset);
 
@@ -72,10 +70,7 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
 
             await _redisClient.Value.SetAsync(cacheKey, response, ttlSeconds);
 
-            _logger.LogInformation(
-                "Список ссылок для чата {ChatId} сохранен в Valkey на {Ttl}",
-                chatId,
-                _options.Ttl);
+            _logger.LogInformation("Список ссылок для чата {ChatId} сохранен в Valkey на {Ttl}", chatId, _options.Ttl);
         }
         catch (Exception ex)
         {
@@ -115,10 +110,7 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
             throw new InvalidOperationException("Отсутствует конфигурация Valkey");
         }
 
-        var connectionStrings = _options.Configuration
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(ConnectionStringBuilder.Parse)
-            .ToArray();
+        var connectionStrings = _options.Configuration.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(ConnectionStringBuilder.Parse).ToArray();
 
         var client = new RedisClient(connectionStrings);
 
@@ -127,15 +119,14 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
 
         if (_options.ClientSideCachingEnabled)
         {
-            client.UseClientSideCaching(new ClientSideCachingOptions
-            {
-                Capacity = Math.Max(1, _options.ClientSideCachingCapacity),
-                
-                KeyFilter = key => long.TryParse(key, out _),
-
-                CheckExpired = (_, lastAccessedAt) =>
-                    DateTime.Now.Subtract(lastAccessedAt) > _options.Ttl
-            });
+            client.UseClientSideCaching(
+                new ClientSideCachingOptions
+                {
+                    Capacity = Math.Max(1, _options.ClientSideCachingCapacity),
+                    KeyFilter = key => long.TryParse(key, out _),
+                    CheckExpired = (_, lastAccessedAt) => DateTime.Now.Subtract(lastAccessedAt) > _options.Ttl,
+                }
+            );
         }
 
         return client;
@@ -143,21 +134,11 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
 
     private static bool IsCacheableRequest(string[]? tags, int limit, int offset)
     {
-        return (tags is null || tags.Length == 0)
-               && limit == 100
-               && offset == 0;
+        return (tags is null || tags.Length == 0) && limit == 100 && offset == 0;
     }
 
     private static string BuildCacheKey(long chatId)
     {
         return chatId.ToString(CultureInfo.InvariantCulture);
-    }
-
-    public void Dispose()
-    {
-        if (_redisClient.IsValueCreated)
-        {
-            _redisClient.Value.Dispose();
-        }
     }
 }

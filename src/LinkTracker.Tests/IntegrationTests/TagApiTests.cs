@@ -13,12 +13,15 @@ public class TagApiTests(ScrapperTestFactory factory)
 {
     private HttpClient GetClient(string accessType)
     {
-        return factory.CreateClientWithAccessType(accessType, services =>
-        {
-            services.AddSingleton(Substitute.For<IGithubClient>());
-            services.AddSingleton(Substitute.For<IStackOverflowClient>());
-            services.AddSingleton(Substitute.For<IBotClient>());
-        });
+        return factory.CreateClientWithAccessType(
+            accessType,
+            services =>
+            {
+                services.AddSingleton(Substitute.For<IGithubClient>());
+                services.AddSingleton(Substitute.For<IStackOverflowClient>());
+                services.AddSingleton(Substitute.For<IBotClient>());
+            }
+        );
     }
 
     private async Task<long> CreateChatAndGetId(HttpClient client)
@@ -219,8 +222,7 @@ public class TagApiTests(ScrapperTestFactory factory)
 
         (await client.PostAsJsonAsync($"/tg-chat/{chatId}/tags", new AddTagRequest { Name = oldName })).EnsureSuccessStatusCode();
 
-        var updateResponse = await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags",
-            new UpdateTagRequest { OldName = oldName, NewName = newName });
+        var updateResponse = await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags", new UpdateTagRequest { OldName = oldName, NewName = newName });
 
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
     }
@@ -236,8 +238,7 @@ public class TagApiTests(ScrapperTestFactory factory)
         var newName = $"tag_{Guid.NewGuid():N}";
 
         (await client.PostAsJsonAsync($"/tg-chat/{chatId}/tags", new AddTagRequest { Name = oldName })).EnsureSuccessStatusCode();
-        (await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags",
-            new UpdateTagRequest { OldName = oldName, NewName = newName })).EnsureSuccessStatusCode();
+        (await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags", new UpdateTagRequest { OldName = oldName, NewName = newName })).EnsureSuccessStatusCode();
 
         var getResponse = await client.GetAsync($"/tg-chat/{chatId}/tags");
         var tags = await getResponse.Content.ReadFromJsonAsync<List<string>>();
@@ -254,8 +255,7 @@ public class TagApiTests(ScrapperTestFactory factory)
         var client = GetClient(accessType);
         var chatId = await CreateChatAndGetId(client);
 
-        var updateResponse = await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags",
-            new UpdateTagRequest { OldName = "non-existing", NewName = "new-name" });
+        var updateResponse = await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags", new UpdateTagRequest { OldName = "non-existing", NewName = "new-name" });
 
         Assert.Equal(HttpStatusCode.NotFound, updateResponse.StatusCode);
     }
@@ -273,8 +273,7 @@ public class TagApiTests(ScrapperTestFactory factory)
         (await client.PostAsJsonAsync($"/tg-chat/{chatId}/tags", new AddTagRequest { Name = tag1 })).EnsureSuccessStatusCode();
         (await client.PostAsJsonAsync($"/tg-chat/{chatId}/tags", new AddTagRequest { Name = tag2 })).EnsureSuccessStatusCode();
 
-        var updateResponse = await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags",
-            new UpdateTagRequest { OldName = tag1, NewName = tag2 });
+        var updateResponse = await client.PutAsJsonAsync($"/tg-chat/{chatId}/tags", new UpdateTagRequest { OldName = tag1, NewName = tag2 });
 
         Assert.Equal(HttpStatusCode.Conflict, updateResponse.StatusCode);
     }

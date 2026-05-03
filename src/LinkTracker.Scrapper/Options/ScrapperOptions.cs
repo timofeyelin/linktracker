@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Configuration;
-
 namespace LinkTracker.Scrapper.Options;
 
 public record ScrapperOptions
@@ -13,11 +11,11 @@ public record ScrapperOptions
 public enum DataAccessType
 {
     SQL,
-    ORM
+    ORM,
 }
 
 public enum NotificationTransport
 {
     Kafka,
-    HTTP
+    HTTP,
 }

@@ -34,12 +34,10 @@ public class TagService(ITagRepository tagRepository, ILogger<TagService> logger
 
     public async Task UpdateTagAsync(long chatId, string oldName, string newName, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Запрос на переименование тега для чата {ChatId}. Старое имя: {OldName}, новое имя: {NewName}",
-            chatId, oldName.Trim(), newName.Trim());
+        logger.LogDebug("Запрос на переименование тега для чата {ChatId}. Старое имя: {OldName}, новое имя: {NewName}", chatId, oldName.Trim(), newName.Trim());
 
         await tagRepository.UpdateAsync(chatId, oldName.Trim(), newName.Trim(), cancellationToken);
 
-        logger.LogDebug("Тег {OldName} успешно обновлен на {NewName} для чата {ChatId}",
-            oldName.Trim(), newName.Trim(), chatId);
+        logger.LogDebug("Тег {OldName} успешно обновлен на {NewName} для чата {ChatId}", oldName.Trim(), newName.Trim(), chatId);
     }
 }

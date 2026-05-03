@@ -6,9 +6,7 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class StartCommand(
-    ILogger<StartCommand> logger,
-    IScrapperClient scrapperClient) : IBotCommand
+public class StartCommand(ILogger<StartCommand> logger, IScrapperClient scrapperClient) : IBotCommand
 {
     public string Command => "/start";
     public string Description => "Запуск бота";

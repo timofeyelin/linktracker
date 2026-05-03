@@ -7,10 +7,7 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands.Handlers;
 
-public class TrackUrlHandler(
-    IScrapperClient scrapperClient,
-    IUserStateManager stateManager,
-    ILogger<TrackUrlHandler> logger) : IStateHandler
+public class TrackUrlHandler(IScrapperClient scrapperClient, IUserStateManager stateManager, ILogger<TrackUrlHandler> logger) : IStateHandler
 {
     private readonly string[] _supportedSchemes = [Uri.UriSchemeHttps, Uri.UriSchemeHttp];
 
@@ -70,9 +67,7 @@ public class TrackUrlHandler(
 
     private bool IsUrlValid(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            !_supportedSchemes.Contains(uri.Scheme) ||
-            string.IsNullOrWhiteSpace(uri.Host))
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !_supportedSchemes.Contains(uri.Scheme) || string.IsNullOrWhiteSpace(uri.Host))
         {
             return false;
         }
@@ -85,11 +80,9 @@ public class TrackUrlHandler(
         {
             "github.com" => segments.Length >= 2,
 
-            "stackoverflow.com" => segments.Length >= 2 &&
-                                   segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) &&
-                                   long.TryParse(segments[1], out _),
+            "stackoverflow.com" => segments.Length >= 2 && segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) && long.TryParse(segments[1], out _),
 
-            _ => false
+            _ => false,
         };
     }
 }

@@ -19,12 +19,15 @@ public class ScrapperApiTests(ScrapperTestFactory factory)
 {
     private HttpClient GetClient(string accessType)
     {
-        return factory.CreateClientWithAccessType(accessType, services =>
-        {
-            services.AddSingleton(Substitute.For<IGithubClient>());
-            services.AddSingleton(Substitute.For<IStackOverflowClient>());
-            services.AddSingleton(Substitute.For<IBotClient>());
-        });
+        return factory.CreateClientWithAccessType(
+            accessType,
+            services =>
+            {
+                services.AddSingleton(Substitute.For<IGithubClient>());
+                services.AddSingleton(Substitute.For<IStackOverflowClient>());
+                services.AddSingleton(Substitute.For<IBotClient>());
+            }
+        );
     }
 
     private HttpRequestMessage CreateRequest(HttpMethod method, string path, long chatId, object? body = null)
@@ -137,8 +140,23 @@ public class ScrapperApiTests(ScrapperTestFactory factory)
 
             await unitOfWork.BeginAsync(CancellationToken.None);
             await unitOfWork.Outboxes.AddAsync(
-                new OutboxMessage { Id = messageId, EventType = OutboxEventType.LinkUpdate, Payload = JsonSerializer.Serialize(new LinkUpdate { Id = trackedLink.Id, Url = trackedLink.Url, Description = "rollback check", ChatIds = [chatId] }), CreatedAt = DateTimeOffset.UtcNow },
-                CancellationToken.None);
+                new OutboxMessage
+                {
+                    Id = messageId,
+                    EventType = OutboxEventType.LinkUpdate,
+                    Payload = JsonSerializer.Serialize(
+                        new LinkUpdate
+                        {
+                            Id = trackedLink.Id,
+                            Url = trackedLink.Url,
+                            Description = "rollback check",
+                            ChatIds = [chatId],
+                        }
+                    ),
+                    CreatedAt = DateTimeOffset.UtcNow,
+                },
+                CancellationToken.None
+            );
             await unitOfWork.Links.UpdateLinkLastUpdatedAsync(trackedLink.Id, futureUpdatedAt, CancellationToken.None);
         }
 
@@ -146,12 +164,8 @@ public class ScrapperApiTests(ScrapperTestFactory factory)
         var dataSource = assertScope.ServiceProvider.GetRequiredService<NpgsqlDataSource>();
         await using var connection = await dataSource.OpenConnectionAsync();
 
-        var outboxExists = await connection.ExecuteScalarAsync<bool>(
-            "SELECT EXISTS (SELECT 1 FROM outbox_messages WHERE id = @MessageId);",
-            new { MessageId = messageId });
-        var linkUpdateRolledBack = await connection.ExecuteScalarAsync<bool>(
-            "SELECT last_observed_update_at < @Threshold FROM links WHERE id = @LinkId;",
-            new { Threshold = futureUpdatedAt.AddHours(-12), LinkId = trackedLink.Id });
+        var outboxExists = await connection.ExecuteScalarAsync<bool>("SELECT EXISTS (SELECT 1 FROM outbox_messages WHERE id = @MessageId);", new { MessageId = messageId });
+        var linkUpdateRolledBack = await connection.ExecuteScalarAsync<bool>("SELECT last_observed_update_at < @Threshold FROM links WHERE id = @LinkId;", new { Threshold = futureUpdatedAt.AddHours(-12), LinkId = trackedLink.Id });
 
         Assert.False(outboxExists);
         Assert.True(linkUpdateRolledBack);

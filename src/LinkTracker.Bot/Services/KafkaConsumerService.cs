@@ -13,13 +13,7 @@ using Microsoft.Extensions.Options;
 
 namespace LinkTracker.Bot.Services;
 
-public class KafkaConsumerService(
-    IServiceProvider serviceProvider,
-    IOptions<KafkaOptions> options,
-    ILogger<KafkaConsumerService> logger,
-    IIdempotencyService idempotencyService,
-    ISchemaRegistryClient schemaRegistry)
-    : BackgroundService
+public class KafkaConsumerService(IServiceProvider serviceProvider, IOptions<KafkaOptions> options, ILogger<KafkaConsumerService> logger, IIdempotencyService idempotencyService, ISchemaRegistryClient schemaRegistry) : BackgroundService
 {
     private readonly KafkaOptions _options = options.Value;
 
@@ -30,15 +24,19 @@ public class KafkaConsumerService(
         var producerConfig = new ProducerConfig { BootstrapServers = _options.BootstrapServers };
         using var dlqProducer = new ProducerBuilder<string, string>(producerConfig).Build();
 
-        var config = new ConsumerConfig { BootstrapServers = _options.BootstrapServers, GroupId = _options.GroupId, AutoOffsetReset = AutoOffsetReset.Earliest, EnableAutoCommit = false };
+        var config = new ConsumerConfig
+        {
+            BootstrapServers = _options.BootstrapServers,
+            GroupId = _options.GroupId,
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+            EnableAutoCommit = false,
+        };
 
         var avroDeserializerConfig = new AvroDeserializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
 
         var avroDeserializer = new AvroDeserializer<LinkUpdateEvent>(schemaRegistry, avroDeserializerConfig).AsSyncOverAsync();
 
-        using var consumer = new ConsumerBuilder<string, LinkUpdateEvent>(config)
-            .SetValueDeserializer(avroDeserializer)
-            .Build();
+        using var consumer = new ConsumerBuilder<string, LinkUpdateEvent>(config).SetValueDeserializer(avroDeserializer).Build();
 
         consumer.Subscribe(_options.TopicName);
 
@@ -87,7 +85,13 @@ public class KafkaConsumerService(
                     }
                     else
                     {
-                        update = new LinkUpdate { Id = avroData.id, Url = avroData.url, Description = avroData.description, ChatIds = avroData.tgChatIds?.ToArray() ?? [] };
+                        update = new LinkUpdate
+                        {
+                            Id = avroData.id,
+                            Url = avroData.url,
+                            Description = avroData.description,
+                            ChatIds = avroData.tgChatIds?.ToArray() ?? [],
+                        };
                     }
 
                     if (validationFailed)
@@ -184,7 +188,12 @@ public class KafkaConsumerService(
         var headers = originalHeaders ?? new Headers();
         headers.Add("x-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
 
-        var message = new Message<string, string> { Key = key, Value = payload, Headers = headers };
+        var message = new Message<string, string>
+        {
+            Key = key,
+            Value = payload,
+            Headers = headers,
+        };
 
         await dlqProducer.ProduceAsync(_options.DlqTopicName, message);
         logger.LogInformation("Сообщение успешно перемещено в DLQ топик: {DlqTopic}", _options.DlqTopicName);

@@ -35,26 +35,15 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         if (string.IsNullOrEmpty(_ciConnectionString))
         {
-            _dbContainer = new PostgreSqlBuilder("postgres:15-alpine")
-                .WithDatabase("scrapper_test")
-                .WithUsername("postgres")
-                .WithPassword("postgres")
-                .Build();
+            _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
         }
 
         _valkeyPorts = GetFreeTcpPorts(3);
 
-        _valkeyClusterContainer = CreateValkeyClusterContainer(
-            _valkeyPorts[0],
-            _valkeyPorts[1],
-            _valkeyPorts[2]);
+        _valkeyClusterContainer = CreateValkeyClusterContainer(_valkeyPorts[0], _valkeyPorts[1], _valkeyPorts[2]);
     }
 
-    private string ValkeyConfiguration =>
-        string.Join(
-            ';',
-            _valkeyPorts.Select(port =>
-                $"127.0.0.1:{port},password={ValkeyPassword},connectTimeout=1000,receiveTimeout=1000,sendTimeout=1000"));
+    private string ValkeyConfiguration => string.Join(';', _valkeyPorts.Select(port => $"127.0.0.1:{port},password={ValkeyPassword},connectTimeout=1000,receiveTimeout=1000,sendTimeout=1000"));
 
     public async Task InitializeAsync()
     {
@@ -96,9 +85,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         builder.ConfigureServices(services =>
         {
-            var hostedServices = services
-                .Where(descriptor => descriptor.ServiceType == typeof(IHostedService))
-                .ToList();
+            var hostedServices = services.Where(descriptor => descriptor.ServiceType == typeof(IHostedService)).ToList();
 
             foreach (var descriptor in hostedServices)
             {
@@ -107,9 +94,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
         });
     }
 
-    public WebApplicationFactory<ScrapperApiMarker> CreateFactoryWithAccessType(
-        string accessType,
-        Action<IServiceCollection>? configureTestServices = null)
+    public WebApplicationFactory<ScrapperApiMarker> CreateFactoryWithAccessType(string accessType, Action<IServiceCollection>? configureTestServices = null)
     {
         return WithWebHostBuilder(builder =>
         {
@@ -135,10 +120,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         var json = JsonSerializer.Serialize(response, JsonOptions);
 
-        await client.SetAsync(
-            chatId.ToString(),
-            json,
-            (int)Math.Ceiling(ttl.TotalSeconds));
+        await client.SetAsync(chatId.ToString(), json, (int)Math.Ceiling(ttl.TotalSeconds));
     }
 
     public async Task WaitUntilCacheMissingAsync(long chatId, TimeSpan timeout)
@@ -164,9 +146,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
     {
         foreach (var port in _valkeyPorts)
         {
-            await ExecOkAsync(
-                $"valkey-cli -p {port} -a {ValkeyPassword} config resetstat",
-                $"Не удалось сбросить статистику команд Valkey на порту {port}");
+            await ExecOkAsync($"valkey-cli -p {port} -a {ValkeyPassword} config resetstat", $"Не удалось сбросить статистику команд Valkey на порту {port}");
         }
     }
 
@@ -176,12 +156,12 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         foreach (var port in _valkeyPorts)
         {
-            var result = await _valkeyClusterContainer.ExecAsync(
-                ["/bin/sh", "-c", $"valkey-cli -p {port} -a {ValkeyPassword} info commandstats"]);
+            var result = await _valkeyClusterContainer.ExecAsync(["/bin/sh", "-c", $"valkey-cli -p {port} -a {ValkeyPassword} info commandstats"]);
 
             if (result.ExitCode != 0)
             {
-                throw new InvalidOperationException($"""
+                throw new InvalidOperationException(
+                    $"""
                     Не удалось получить статистику команд Valkey на порту {port}.
 
                     ExitCode:
@@ -192,22 +172,18 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
                     Stderr:
                     {result.Stderr}
-                    """);
+                    """
+                );
             }
 
-            var getStatsLine = result.Stdout
-                .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .FirstOrDefault(line => line.StartsWith("cmdstat_get:", StringComparison.OrdinalIgnoreCase));
+            var getStatsLine = result.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault(line => line.StartsWith("cmdstat_get:", StringComparison.OrdinalIgnoreCase));
 
             if (getStatsLine is null)
             {
                 continue;
             }
 
-            var callsPart = getStatsLine
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .FirstOrDefault(part => part.StartsWith("cmdstat_get:calls=", StringComparison.OrdinalIgnoreCase)
-                                        || part.StartsWith("calls=", StringComparison.OrdinalIgnoreCase));
+            var callsPart = getStatsLine.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault(part => part.StartsWith("cmdstat_get:calls=", StringComparison.OrdinalIgnoreCase) || part.StartsWith("calls=", StringComparison.OrdinalIgnoreCase));
 
             if (callsPart is null)
             {
@@ -227,10 +203,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
     private RedisClient CreateValkeyClient()
     {
-        var connectionStrings = ValkeyConfiguration
-            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(ConnectionStringBuilder.Parse)
-            .ToArray();
+        var connectionStrings = ValkeyConfiguration.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(ConnectionStringBuilder.Parse).ToArray();
 
         return new RedisClient(connectionStrings);
     }
@@ -248,14 +221,10 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         if (!Directory.Exists(migrationsPath))
         {
-            throw new DirectoryNotFoundException(
-                $"Папка с миграциями не найдена! Проверьте, что файлы копируются в: {migrationsPath}");
+            throw new DirectoryNotFoundException($"Папка с миграциями не найдена! Проверьте, что файлы копируются в: {migrationsPath}");
         }
 
-        var migrationFiles = Directory
-            .GetFiles(migrationsPath, "*.sql")
-            .OrderBy(file => file)
-            .ToList();
+        var migrationFiles = Directory.GetFiles(migrationsPath, "*.sql").OrderBy(file => file).ToList();
 
         if (migrationFiles.Count == 0)
         {
@@ -274,152 +243,138 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
     private static IContainer CreateValkeyClusterContainer(int port0, int port1, int port2)
     {
-        return new ContainerBuilder()
-            .WithImage("valkey/valkey:8-alpine")
-            .WithPortBinding(port0, port0)
-            .WithPortBinding(port1, port1)
-            .WithPortBinding(port2, port2)
-            .WithEntrypoint("/bin/sh")
-            .WithCommand("-c", "tail -f /dev/null")
-            .Build();
+        return new ContainerBuilder().WithImage("valkey/valkey:8-alpine").WithPortBinding(port0, port0).WithPortBinding(port1, port1).WithPortBinding(port2, port2).WithEntrypoint("/bin/sh").WithCommand("-c", "tail -f /dev/null").Build();
     }
 
     private async Task InitializeValkeyClusterAsync()
-{
-    var port0 = _valkeyPorts[0];
-    var port1 = _valkeyPorts[1];
-    var port2 = _valkeyPorts[2];
-
-    await ExecOkAsync(
-        "mkdir -p /tmp/valkey/0 /tmp/valkey/1 /tmp/valkey/2",
-        "Не удалось создать директории для Valkey");
-
-    await StartValkeyNodeAsync(port0, 0);
-    await StartValkeyNodeAsync(port1, 1);
-    await StartValkeyNodeAsync(port2, 2);
-
-    await WaitForValkeyNodeAsync(port0);
-    await WaitForValkeyNodeAsync(port1);
-    await WaitForValkeyNodeAsync(port2);
-
-    var createClusterCommand =
-        $"echo yes | valkey-cli -a {ValkeyPassword} --cluster create " +
-        $"127.0.0.1:{port0} " +
-        $"127.0.0.1:{port1} " +
-        $"127.0.0.1:{port2} " +
-        "--cluster-replicas 0";
-
-    await ExecOkAsync(createClusterCommand, "Не удалось создать Valkey Cluster");
-
-    var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
-    string lastInfo = string.Empty;
-    string lastNodes = string.Empty;
-
-    while (DateTimeOffset.UtcNow < deadline)
     {
-        var infoResult = await _valkeyClusterContainer.ExecAsync(
-            ["/bin/sh", "-c", $"valkey-cli -p {port0} -a {ValkeyPassword} cluster info"]);
+        var port0 = _valkeyPorts[0];
+        var port1 = _valkeyPorts[1];
+        var port2 = _valkeyPorts[2];
 
-        var nodesResult = await _valkeyClusterContainer.ExecAsync(
-            ["/bin/sh", "-c", $"valkey-cli -p {port0} -a {ValkeyPassword} cluster nodes"]);
+        await ExecOkAsync("mkdir -p /tmp/valkey/0 /tmp/valkey/1 /tmp/valkey/2", "Не удалось создать директории для Valkey");
 
-        lastInfo = infoResult.Stdout + infoResult.Stderr;
-        lastNodes = nodesResult.Stdout + nodesResult.Stderr;
+        await StartValkeyNodeAsync(port0, 0);
+        await StartValkeyNodeAsync(port1, 1);
+        await StartValkeyNodeAsync(port2, 2);
 
-        if (lastInfo.Contains("cluster_state:ok", StringComparison.OrdinalIgnoreCase)
-            && lastInfo.Contains("cluster_slots_assigned:16384", StringComparison.OrdinalIgnoreCase))
+        await WaitForValkeyNodeAsync(port0);
+        await WaitForValkeyNodeAsync(port1);
+        await WaitForValkeyNodeAsync(port2);
+
+        var createClusterCommand = $"echo yes | valkey-cli -a {ValkeyPassword} --cluster create " + $"127.0.0.1:{port0} " + $"127.0.0.1:{port1} " + $"127.0.0.1:{port2} " + "--cluster-replicas 0";
+
+        await ExecOkAsync(createClusterCommand, "Не удалось создать Valkey Cluster");
+
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        var lastInfo = string.Empty;
+        var lastNodes = string.Empty;
+
+        while (DateTimeOffset.UtcNow < deadline)
         {
-            return;
+            var infoResult = await _valkeyClusterContainer.ExecAsync(["/bin/sh", "-c", $"valkey-cli -p {port0} -a {ValkeyPassword} cluster info"]);
+
+            var nodesResult = await _valkeyClusterContainer.ExecAsync(["/bin/sh", "-c", $"valkey-cli -p {port0} -a {ValkeyPassword} cluster nodes"]);
+
+            lastInfo = infoResult.Stdout + infoResult.Stderr;
+            lastNodes = nodesResult.Stdout + nodesResult.Stderr;
+
+            if (lastInfo.Contains("cluster_state:ok", StringComparison.OrdinalIgnoreCase) && lastInfo.Contains("cluster_slots_assigned:16384", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            await Task.Delay(500);
         }
 
-        await Task.Delay(500);
+        throw new TimeoutException(
+            $"""
+            Valkey Cluster не перешел в cluster_state:ok.
+
+            Last cluster info:
+            {lastInfo}
+
+            Last cluster nodes:
+            {lastNodes}
+            """
+        );
     }
 
-    throw new TimeoutException($"""
-        Valkey Cluster не перешел в cluster_state:ok.
-
-        Last cluster info:
-        {lastInfo}
-
-        Last cluster nodes:
-        {lastNodes}
-        """);
-}
-
-private async Task StartValkeyNodeAsync(int port, int nodeIndex)
-{
-    var command =
-        $"valkey-server " +
-        $"--port {port} " +
-        $"--dir /tmp/valkey/{nodeIndex} " +
-        "--cluster-enabled yes " +
-        "--cluster-config-file nodes.conf " +
-        "--cluster-node-timeout 5000 " +
-        "--appendonly no " +
-        $"--requirepass {ValkeyPassword} " +
-        $"--masterauth {ValkeyPassword} " +
-        "--protected-mode no " +
-        "--cluster-announce-ip 127.0.0.1 " +
-        $"--cluster-announce-port {port} " +
-        $"--cluster-announce-bus-port {port + 10000} " +
-        "--daemonize yes";
-
-    await ExecOkAsync(command, $"Не удалось запустить Valkey-ноду {nodeIndex} на порту {port}");
-}
-
-private async Task WaitForValkeyNodeAsync(int port)
-{
-    var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
-    string lastOutput = string.Empty;
-
-    while (DateTimeOffset.UtcNow < deadline)
+    private async Task StartValkeyNodeAsync(int port, int nodeIndex)
     {
-        var result = await _valkeyClusterContainer.ExecAsync(
-            ["/bin/sh", "-c", $"valkey-cli -p {port} -a {ValkeyPassword} ping"]);
+        var command =
+            $"valkey-server "
+            + $"--port {port} "
+            + $"--dir /tmp/valkey/{nodeIndex} "
+            + "--cluster-enabled yes "
+            + "--cluster-config-file nodes.conf "
+            + "--cluster-node-timeout 5000 "
+            + "--appendonly no "
+            + $"--requirepass {ValkeyPassword} "
+            + $"--masterauth {ValkeyPassword} "
+            + "--protected-mode no "
+            + "--cluster-announce-ip 127.0.0.1 "
+            + $"--cluster-announce-port {port} "
+            + $"--cluster-announce-bus-port {port + 10000} "
+            + "--daemonize yes";
 
-        lastOutput = result.Stdout + result.Stderr;
+        await ExecOkAsync(command, $"Не удалось запустить Valkey-ноду {nodeIndex} на порту {port}");
+    }
 
-        if (result.ExitCode == 0
-            && lastOutput.Contains("PONG", StringComparison.OrdinalIgnoreCase))
+    private async Task WaitForValkeyNodeAsync(int port)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(30);
+        var lastOutput = string.Empty;
+
+        while (DateTimeOffset.UtcNow < deadline)
         {
-            return;
+            var result = await _valkeyClusterContainer.ExecAsync(["/bin/sh", "-c", $"valkey-cli -p {port} -a {ValkeyPassword} ping"]);
+
+            lastOutput = result.Stdout + result.Stderr;
+
+            if (result.ExitCode == 0 && lastOutput.Contains("PONG", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            await Task.Delay(500);
         }
 
-        await Task.Delay(500);
+        throw new TimeoutException(
+            $"""
+            Valkey-нода на порту {port} не стартовала.
+
+            Last output:
+            {lastOutput}
+            """
+        );
     }
 
-    throw new TimeoutException($"""
-        Valkey-нода на порту {port} не стартовала.
-
-        Last output:
-        {lastOutput}
-        """);
-}
-
-private async Task ExecOkAsync(string command, string errorMessage)
-{
-    var result = await _valkeyClusterContainer.ExecAsync(
-        ["/bin/sh", "-c", command]);
-
-    if (result.ExitCode != 0)
+    private async Task ExecOkAsync(string command, string errorMessage)
     {
-        throw new InvalidOperationException($"""
-            {errorMessage}
+        var result = await _valkeyClusterContainer.ExecAsync(["/bin/sh", "-c", command]);
 
-            Command:
-            {command}
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException(
+                $"""
+                {errorMessage}
 
-            ExitCode:
-            {result.ExitCode}
+                Command:
+                {command}
 
-            Stdout:
-            {result.Stdout}
+                ExitCode:
+                {result.ExitCode}
 
-            Stderr:
-            {result.Stderr}
-            """);
+                Stdout:
+                {result.Stdout}
+
+                Stderr:
+                {result.Stderr}
+                """
+            );
+        }
     }
-}
 
     private static int[] GetFreeTcpPorts(int count)
     {

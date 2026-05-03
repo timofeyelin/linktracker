@@ -41,7 +41,12 @@ public class GithubLinkUpdateSourceHandler(IGithubClient githubClient, ILogger<G
             logger.LogDebug("Новый {Type} в GitHub: {Title} от {Author}", eventType, issue.Title, issue.User.Login);
 
             updates.Add(
-                new LinkUpdate { Id = link.Id, Url = link.Url, Description = description }
+                new LinkUpdate
+                {
+                    Id = link.Id,
+                    Url = link.Url,
+                    Description = description,
+                }
             );
         }
 

@@ -19,11 +19,7 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
         services.AddSingleton(Substitute.For<IBotClient>());
     }
 
-    private static HttpRequestMessage CreateLinksRequest(
-        HttpMethod method,
-        string path,
-        long chatId,
-        object? body = null)
+    private static HttpRequestMessage CreateLinksRequest(HttpMethod method, string path, long chatId, object? body = null)
     {
         var request = new HttpRequestMessage(method, path);
         request.Headers.Add("Tg-Chat-Id", chatId.ToString());
@@ -44,24 +40,21 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
 
     private static async Task AddLinkAsync(HttpClient client, long chatId, string link)
     {
-        var response = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Post, "/links", chatId, new { link }));
+        var response = await client.SendAsync(CreateLinksRequest(HttpMethod.Post, "/links", chatId, new { link }));
 
         response.EnsureSuccessStatusCode();
     }
 
     private static async Task RemoveLinkAsync(HttpClient client, long chatId, string link)
     {
-        var response = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Delete, "/links", chatId, new { link }));
+        var response = await client.SendAsync(CreateLinksRequest(HttpMethod.Delete, "/links", chatId, new { link }));
 
         response.EnsureSuccessStatusCode();
     }
 
     private static async Task<ListLinksResponse> GetLinksAsync(HttpClient client, long chatId)
     {
-        var response = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Get, "/links", chatId));
+        var response = await client.SendAsync(CreateLinksRequest(HttpMethod.Get, "/links", chatId));
 
         response.EnsureSuccessStatusCode();
 
@@ -71,15 +64,13 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
 
         return body;
     }
-    
+
     [Theory]
     [InlineData("ORM")]
     [InlineData("SQL")]
     public async Task GetLinks_ShouldCacheResponseAsExpectedJsonInValkey(string accessType)
     {
-        await using var appFactory = factory.CreateFactoryWithAccessType(
-            accessType,
-            ConfigureExternalClients);
+        await using var appFactory = factory.CreateFactoryWithAccessType(accessType, ConfigureExternalClients);
 
         var client = appFactory.CreateClient();
 
@@ -118,9 +109,7 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
     [InlineData("SQL")]
     public async Task GetLinks_WhenCacheAlreadyContainsValue_ShouldReturnCachedResponse(string accessType)
     {
-        await using var appFactory = factory.CreateFactoryWithAccessType(
-            accessType,
-            ConfigureExternalClients);
+        await using var appFactory = factory.CreateFactoryWithAccessType(accessType, ConfigureExternalClients);
 
         var client = appFactory.CreateClient();
 
@@ -138,15 +127,15 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
                         Id = 123,
                         Url = cachedLink,
                         Tags = [],
-                        Filters = []
-                    }
+                        Filters = [],
+                    },
                 ],
-                Size = 1
+                Size = 1,
             },
-            TimeSpan.FromMinutes(1));
+            TimeSpan.FromMinutes(1)
+        );
 
-        var response = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Get, "/links", chatId));
+        var response = await client.SendAsync(CreateLinksRequest(HttpMethod.Get, "/links", chatId));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -162,9 +151,7 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
     [InlineData("SQL")]
     public async Task GetLinks_WhenClientSideCachingEnabled_ShouldServeRepeatedCacheHitWithoutValkeyGet(string accessType)
     {
-        await using var appFactory = factory.CreateFactoryWithAccessType(
-            accessType,
-            ConfigureExternalClients);
+        await using var appFactory = factory.CreateFactoryWithAccessType(accessType, ConfigureExternalClients);
 
         var client = appFactory.CreateClient();
 
@@ -182,22 +169,21 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
                         Id = 456,
                         Url = cachedLink,
                         Tags = [],
-                        Filters = []
-                    }
+                        Filters = [],
+                    },
                 ],
-                Size = 1
+                Size = 1,
             },
-            TimeSpan.FromMinutes(1));
+            TimeSpan.FromMinutes(1)
+        );
 
-        var firstResponse = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Get, "/links", chatId));
+        var firstResponse = await client.SendAsync(CreateLinksRequest(HttpMethod.Get, "/links", chatId));
 
         firstResponse.EnsureSuccessStatusCode();
 
         await factory.ResetValkeyCommandStatsAsync();
 
-        var secondResponse = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Get, "/links", chatId));
+        var secondResponse = await client.SendAsync(CreateLinksRequest(HttpMethod.Get, "/links", chatId));
 
         secondResponse.EnsureSuccessStatusCode();
 
@@ -217,9 +203,7 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
     [InlineData("SQL")]
     public async Task GetLinks_CacheEntry_ShouldDisappearAfterConfiguredTtl(string accessType)
     {
-        await using var appFactory = factory.CreateFactoryWithAccessType(
-            accessType,
-            ConfigureExternalClients);
+        await using var appFactory = factory.CreateFactoryWithAccessType(accessType, ConfigureExternalClients);
 
         var client = appFactory.CreateClient();
 
@@ -259,9 +243,7 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
     [InlineData("SQL")]
     public async Task AddLink_ShouldInvalidateCachedList(string accessType)
     {
-        await using var appFactory = factory.CreateFactoryWithAccessType(
-            accessType,
-            ConfigureExternalClients);
+        await using var appFactory = factory.CreateFactoryWithAccessType(accessType, ConfigureExternalClients);
 
         var client = appFactory.CreateClient();
 
@@ -299,9 +281,7 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
     [InlineData("SQL")]
     public async Task RemoveLink_ShouldInvalidateCachedList(string accessType)
     {
-        await using var appFactory = factory.CreateFactoryWithAccessType(
-            accessType,
-            ConfigureExternalClients);
+        await using var appFactory = factory.CreateFactoryWithAccessType(accessType, ConfigureExternalClients);
 
         var client = appFactory.CreateClient();
 

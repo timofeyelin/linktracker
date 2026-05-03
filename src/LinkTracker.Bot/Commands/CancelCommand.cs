@@ -16,9 +16,6 @@ public class CancelCommand(IUserStateManager stateManager) : IBotCommand
 
         stateManager.ClearState(chatId);
 
-        await botClient.SendMessage(
-            chatId,
-            ReplyMessages.CancelSuccess,
-            cancellationToken: cancellationToken);
+        await botClient.SendMessage(chatId, ReplyMessages.CancelSuccess, cancellationToken: cancellationToken);
     }
 }

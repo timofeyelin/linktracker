@@ -6,9 +6,7 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands;
 
-public class TrackCommand(
-    IUserStateManager stateManager,
-    IEnumerable<IStateHandler> stateHandlers) : IBotCommand
+public class TrackCommand(IUserStateManager stateManager, IEnumerable<IStateHandler> stateHandlers) : IBotCommand
 {
     public string Command => "/track";
     public string Description => "Начать отслеживание ссылки";

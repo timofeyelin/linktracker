@@ -8,10 +8,7 @@ using Telegram.Bot.Types;
 
 namespace LinkTracker.Bot.Commands.Handlers;
 
-public class UntrackUrlHandler(
-    IScrapperClient scrapperClient,
-    ILogger<UntrackUrlHandler> logger,
-    IUserStateManager stateManager) : IStateHandler
+public class UntrackUrlHandler(IScrapperClient scrapperClient, ILogger<UntrackUrlHandler> logger, IUserStateManager stateManager) : IStateHandler
 {
     public UserState HandledState => UserState.WaitingForUntrackUrl;
 

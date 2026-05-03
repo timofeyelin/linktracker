@@ -1,7 +1,6 @@
 using System.Net;
 using Confluent.SchemaRegistry;
 using Dapper;
-using FreeRedis;
 using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.DataAccess.Orm.Orm;
@@ -17,22 +16,16 @@ using Quartz;
 var builder = WebApplication.CreateBuilder(args);
 
 DefaultTypeMap.MatchNamesWithUnderscores = true;
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
-                       ?? throw new InvalidOperationException("Connection string is missing");
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string is missing");
 builder.Services.AddNpgsqlDataSource(connectionString);
 
-builder.Services.AddOptions<ScrapperOptions>()
-    .Bind(builder.Configuration)
-    .ValidateOnStart();
+builder.Services.AddOptions<ScrapperOptions>().Bind(builder.Configuration).ValidateOnStart();
 
-builder.Services.AddOptions<ValkeyOptions>()
+builder
+    .Services.AddOptions<ValkeyOptions>()
     .Bind(builder.Configuration.GetSection("Valkey"))
-    .Validate(
-        options => !options.Enabled || !string.IsNullOrWhiteSpace(options.Configuration),
-        "Требуется настройка Valkey, когда Valkey включён.")
-    .Validate(
-        options => !options.Enabled || options.Ttl > TimeSpan.Zero,
-        "Valkey TTL должен быть больше 0")
+    .Validate(options => !options.Enabled || !string.IsNullOrWhiteSpace(options.Configuration), "Требуется настройка Valkey, когда Valkey включён.")
+    .Validate(options => !options.Enabled || options.Ttl > TimeSpan.Zero, "Valkey TTL должен быть больше 0")
     .ValidateOnStart();
 
 builder.Services.AddSingleton<ILinksCacheService, ValkeyLinksCacheService>();
@@ -50,12 +43,13 @@ switch (scrapperOptions.AccessType)
         builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
         break;
     case DataAccessType.ORM:
-        builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-        {
-            var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
-            options.UseNpgsql(dataSource)
-                .UseSnakeCaseNamingConvention();
-        });
+        builder.Services.AddDbContext<AppDbContext>(
+            (sp, options) =>
+            {
+                var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
+                options.UseNpgsql(dataSource).UseSnakeCaseNamingConvention();
+            }
+        );
         builder.Services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         builder.Services.AddScoped<ITgChatRepository, OrmTgChatRepository>();
         builder.Services.AddScoped<ILinkRepository, OrmLinkRepository>();
@@ -83,7 +77,8 @@ else
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
 builder.Services.Configure<StackOverflowOptions>(builder.Configuration.GetSection("StackOverflowOptions"));
 builder.Services.Configure<BotClientOptions>(builder.Configuration.GetSection("BotClient"));
-builder.Services.AddOptions<SchedulerOptions>()
+builder
+    .Services.AddOptions<SchedulerOptions>()
     .Bind(builder.Configuration.GetSection("Scheduler"))
     .ValidateDataAnnotations()
     .Validate(options => options.Interval > TimeSpan.Zero, "Интервал должен быть больше 0")
@@ -91,22 +86,17 @@ builder.Services.AddOptions<SchedulerOptions>()
     .ValidateOnStart();
 builder.Services.AddQuartz(q =>
 {
-    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>()
-                           ?? new SchedulerOptions();
+    var schedulerOptions = builder.Configuration.GetSection("Scheduler").Get<SchedulerOptions>() ?? new SchedulerOptions();
 
     var jobKey = new JobKey(nameof(LinkUpdaterJob));
     q.AddJob<LinkUpdaterJob>(opts => opts.WithIdentity(jobKey));
 
-    q.AddTrigger(opts => opts
-        .ForJob(jobKey)
-        .WithIdentity($"{nameof(LinkUpdaterJob)}-trigger")
-        .WithSimpleSchedule(x => x
-            .WithInterval(schedulerOptions.Interval)
-            .RepeatForever()));
+    q.AddTrigger(opts => opts.ForJob(jobKey).WithIdentity($"{nameof(LinkUpdaterJob)}-trigger").WithSimpleSchedule(x => x.WithInterval(schedulerOptions.Interval).RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder
-    .Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
+    .Services.AddHttpClient<IGithubClient, GithubClient>(
+        (sp, client) =>
         {
             var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
 
@@ -127,7 +117,8 @@ builder
     .AddStandardResilienceHandler();
 
 builder
-    .Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
+    .Services.AddHttpClient<IBotClient, BotClient>(
+        (sp, client) =>
         {
             var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
 
@@ -144,7 +135,8 @@ builder
 builder.Services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
 builder.Services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
 builder
-    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
+    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>(
+        (sp, client) =>
         {
             var soOptions = sp.GetRequiredService<IOptions<StackOverflowOptions>>().Value;
 
@@ -186,7 +178,5 @@ app.Run();
 
 namespace LinkTracker.Scrapper
 {
-    public class ScrapperApiMarker
-    {
-    }
+    public class ScrapperApiMarker { }
 }

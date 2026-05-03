@@ -15,18 +15,13 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
     private readonly string? _ciConnectionString;
     private readonly PostgreSqlContainer? _dbContainer;
 
-
     public ScrapperTestFactory()
     {
         _ciConnectionString = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
 
         if (string.IsNullOrEmpty(_ciConnectionString))
         {
-            _dbContainer = new PostgreSqlBuilder("postgres:15-alpine")
-                .WithDatabase("scrapper_test")
-                .WithUsername("postgres")
-                .WithPassword("postgres")
-                .Build();
+            _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test").WithUsername("postgres").WithPassword("postgres").Build();
         }
     }
 
@@ -96,12 +91,13 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
     public HttpClient CreateClientWithAccessType(string accessType, Action<IServiceCollection>? configureTestServices = null)
     {
         return WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("access-type", accessType);
-            if (configureTestServices != null)
             {
-                builder.ConfigureTestServices(configureTestServices);
-            }
-        }).CreateClient();
+                builder.UseSetting("access-type", accessType);
+                if (configureTestServices != null)
+                {
+                    builder.ConfigureTestServices(configureTestServices);
+                }
+            })
+            .CreateClient();
     }
 }

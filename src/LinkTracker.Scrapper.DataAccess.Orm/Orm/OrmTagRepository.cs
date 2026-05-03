@@ -13,20 +13,12 @@ public class OrmTagRepository(AppDbContext dbContext, ILogger<OrmTagRepository> 
     {
         logger.LogDebug("Чтение списка тегов из БД. Чат: {ChatId}, Offset: {Offset}, Limit: {Limit}", chatId, offset, limit);
 
-        return await dbContext.Tags
-            .Where(t => t.ChatId == chatId)
-            .OrderBy(t => t.Id)
-            .Skip(offset)
-            .Take(limit)
-            .Select(tag => tag.Name)
-            .ToListAsync(cancellationToken);
+        return await dbContext.Tags.Where(t => t.ChatId == chatId).OrderBy(t => t.Id).Skip(offset).Take(limit).Select(tag => tag.Name).ToListAsync(cancellationToken);
     }
 
     public async Task AddAsync(long chatId, string tagName, CancellationToken cancellationToken)
     {
-        var exists = await dbContext.Tags
-            .AnyAsync(t => t.ChatId == chatId && t.Name.ToLower() == tagName.ToLower(),
-                cancellationToken);
+        var exists = await dbContext.Tags.AnyAsync(t => t.ChatId == chatId && t.Name.ToLower() == tagName.ToLower(), cancellationToken);
 
         if (exists)
         {
@@ -52,9 +44,7 @@ public class OrmTagRepository(AppDbContext dbContext, ILogger<OrmTagRepository> 
     {
         logger.LogDebug("Выполнение прямого удаления тега {TagName} для чата {ChatId}", tagName, chatId);
 
-        var deleted = await dbContext.Tags
-            .Where(t => t.ChatId == chatId && t.Name.ToLower() == tagName.ToLower())
-            .ExecuteDeleteAsync(cancellationToken);
+        var deleted = await dbContext.Tags.Where(t => t.ChatId == chatId && t.Name.ToLower() == tagName.ToLower()).ExecuteDeleteAsync(cancellationToken);
 
         if (deleted == 0)
         {

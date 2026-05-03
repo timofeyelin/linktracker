@@ -33,17 +33,17 @@ public class TrackFiltersHandlerTests
         var url = "https://github.com/user/repo";
         var mockStateData = new TrackStateData(url, new List<string> { "work", "dev" });
 
-        _stateManagerMock.GetState<TrackStateData>(_chatId)
-            .Returns((UserState.WaitingForTrackFilters, mockStateData));
+        _stateManagerMock.GetState<TrackStateData>(_chatId).Returns((UserState.WaitingForTrackFilters, mockStateData));
 
-        var message = new Message { Chat = new Chat { Id = _chatId }, Text = "pulls" };
+        var message = new Message
+        {
+            Chat = new Chat { Id = _chatId },
+            Text = "pulls",
+        };
 
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 
-        await _scrapperClientMock.Received(1).AddLinkAsync(
-            _chatId,
-            Arg.Is<AddLinkRequest>(r => r.Link == url && r.Tags.Contains("work") && r.Filters.Contains("pulls")),
-            Arg.Any<CancellationToken>());
+        await _scrapperClientMock.Received(1).AddLinkAsync(_chatId, Arg.Is<AddLinkRequest>(r => r.Link == url && r.Tags.Contains("work") && r.Filters.Contains("pulls")), Arg.Any<CancellationToken>());
 
         _stateManagerMock.Received(1).ClearState(_chatId);
     }

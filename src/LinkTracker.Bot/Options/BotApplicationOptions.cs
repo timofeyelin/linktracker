@@ -8,5 +8,5 @@ public record BotApplicationOptions
 public enum NotificationTransport
 {
     Kafka,
-    HTTP
+    HTTP,
 }

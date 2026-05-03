@@ -25,13 +25,18 @@ public class BotCommandsTests
 
         var handler = new UpdateHandler(emptyCommandsList, emptyHandlersList, loggerSub, stateManagerSub);
 
-        var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/unknown" } };
+        var update = new Update
+        {
+            Message = new Message
+            {
+                Chat = new Chat { Id = 12345 },
+                Text = "/unknown",
+            },
+        };
 
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
 
-        await botClientSub.Received(1).SendRequest(
-            Arg.Is<SendMessageRequest>(req => req.Text.Contains("Неизвестная команда")),
-            Arg.Any<CancellationToken>());
+        await botClientSub.Received(1).SendRequest(Arg.Is<SendMessageRequest>(req => req.Text.Contains("Неизвестная команда")), Arg.Any<CancellationToken>());
 
         stateManagerSub.Received(1).ClearState(12345);
     }
@@ -52,19 +57,19 @@ public class BotCommandsTests
 
         var handler = new UpdateHandler(new[] { knownCommandMock }, emptyHandlersList, loggerSub, stateManagerSub);
 
-        var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/start" } };
+        var update = new Update
+        {
+            Message = new Message
+            {
+                Chat = new Chat { Id = 12345 },
+                Text = "/start",
+            },
+        };
 
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
 
-        await knownCommandMock.Received(1).ExecuteAsync(
-            botClientSub,
-            update.Message,
-            Arg.Any<CancellationToken>()
-        );
+        await knownCommandMock.Received(1).ExecuteAsync(botClientSub, update.Message, Arg.Any<CancellationToken>());
 
-        await botClientSub.DidNotReceive().SendRequest(
-            Arg.Any<SendMessageRequest>(),
-            Arg.Any<CancellationToken>()
-        );
+        await botClientSub.DidNotReceive().SendRequest(Arg.Any<SendMessageRequest>(), Arg.Any<CancellationToken>());
     }
 }

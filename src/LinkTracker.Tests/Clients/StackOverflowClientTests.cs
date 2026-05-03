@@ -35,34 +35,24 @@ public class StackOverflowClientTests : IDisposable
         var since = DateTimeOffset.UtcNow.AddDays(-1);
         var expectedUnixTime = since.ToUnixTimeSeconds();
 
-
         var jsonResponse = """
-                           {
-                               "items": [
-                                   {
-                                       "answer_id": 987654,
-                                       "creation_date": 1672531200,
-                                       "body_markdown": "Test answer body",
-                                       "owner": { "display_name": "TimTim" }
-                                   }
-                               ]
-                           }
-                           """;
+            {
+                "items": [
+                    {
+                        "answer_id": 987654,
+                        "creation_date": 1672531200,
+                        "body_markdown": "Test answer body",
+                        "owner": { "display_name": "TimTim" }
+                    }
+                ]
+            }
+            """;
 
         _server
-            .Given(Request.Create()
-                .WithPath($"/2.3/questions/{questionId}/answers")
-                .UsingGet()
-                .WithParam("site", "stackoverflow")
-                .WithParam("filter", "withbody")
-                .WithParam("fromdate", expectedUnixTime.ToString()))
-            .RespondWith(Response.Create()
-                .WithStatusCode(HttpStatusCode.OK)
-                .WithHeader("Content-Type", "application/json")
-                .WithBody(jsonResponse));
+            .Given(Request.Create().WithPath($"/2.3/questions/{questionId}/answers").UsingGet().WithParam("site", "stackoverflow").WithParam("filter", "withbody").WithParam("fromdate", expectedUnixTime.ToString()))
+            .RespondWith(Response.Create().WithStatusCode(HttpStatusCode.OK).WithHeader("Content-Type", "application/json").WithBody(jsonResponse));
 
         var result = await _client.GetAnswersAsync(url, since, CancellationToken.None);
-
 
         Assert.NotNull(result);
         Assert.Single(result);
@@ -76,13 +66,9 @@ public class StackOverflowClientTests : IDisposable
     {
         var url = "https://stackoverflow.com/questions/9999999/deleted-question";
 
-        _server
-            .Given(Request.Create().UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(HttpStatusCode.NotFound));
-
+        _server.Given(Request.Create().UsingGet()).RespondWith(Response.Create().WithStatusCode(HttpStatusCode.NotFound));
 
         var result = await _client.GetAnswersAsync(url, null, CancellationToken.None);
-
 
         Assert.NotNull(result);
         Assert.Empty(result);
@@ -93,12 +79,9 @@ public class StackOverflowClientTests : IDisposable
     {
         var url = "https://stackoverflow.com/questions/1111/test";
 
-        _server
-            .Given(Request.Create().UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(HttpStatusCode.BadGateway));
+        _server.Given(Request.Create().UsingGet()).RespondWith(Response.Create().WithStatusCode(HttpStatusCode.BadGateway));
 
-        await Assert.ThrowsAsync<HttpRequestException>(() =>
-            _client.GetAnswersAsync(url, null, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => _client.GetAnswersAsync(url, null, CancellationToken.None));
     }
 
     [Fact]

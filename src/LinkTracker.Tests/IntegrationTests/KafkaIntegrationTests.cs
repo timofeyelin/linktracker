@@ -32,28 +32,20 @@ public class KafkaTestFixture : IAsyncLifetime
     private PostgreSqlContainer? _dbContainer;
     private KafkaContainer? _kafkaContainer;
 
-    public PostgreSqlContainer DbContainer =>
-        _dbContainer ?? throw new InvalidOperationException("DbContainer is not initialized.");
+    public PostgreSqlContainer DbContainer => _dbContainer ?? throw new InvalidOperationException("DbContainer is not initialized.");
 
-    public KafkaContainer KafkaContainer =>
-        _kafkaContainer ?? throw new InvalidOperationException("KafkaContainer is not initialized.");
+    public KafkaContainer KafkaContainer => _kafkaContainer ?? throw new InvalidOperationException("KafkaContainer is not initialized.");
 
     public async Task InitializeAsync()
     {
-        _dbContainer = new PostgreSqlBuilder("postgres:15-alpine")
-            .WithDatabase("scrapper_test_db")
-            .WithUsername("postgres")
-            .WithPassword("postgres")
-            .Build();
+        _dbContainer = new PostgreSqlBuilder("postgres:15-alpine").WithDatabase("scrapper_test_db").WithUsername("postgres").WithPassword("postgres").Build();
 
-        _kafkaContainer = new KafkaBuilder("confluentinc/cp-kafka:7.4.0")
-            .Build();
+        _kafkaContainer = new KafkaBuilder("confluentinc/cp-kafka:7.4.0").Build();
 
         await Task.WhenAll(_dbContainer.StartAsync(), _kafkaContainer.StartAsync());
 
         var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
-        optionsBuilder.UseNpgsql(_dbContainer.GetConnectionString())
-            .UseSnakeCaseNamingConvention();
+        optionsBuilder.UseNpgsql(_dbContainer.GetConnectionString()).UseSnakeCaseNamingConvention();
 
         await using var dbContext = new AppDbContext(optionsBuilder.Options);
         await dbContext.Database.EnsureCreatedAsync();
@@ -85,14 +77,11 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
     private WebApplicationFactory<ScrapperApiMarker>? _scrapperFactory;
     private string _topicName = null!;
 
-    private WebApplicationFactory<BotApiMarker> BotFactory =>
-        _botFactory ?? throw new InvalidOperationException("Bot test factory is not initialized.");
+    private WebApplicationFactory<BotApiMarker> BotFactory => _botFactory ?? throw new InvalidOperationException("Bot test factory is not initialized.");
 
-    private IConsumer<string, string> DlqConsumer =>
-        _dlqConsumer ?? throw new InvalidOperationException("DLQ consumer is not initialized.");
+    private IConsumer<string, string> DlqConsumer => _dlqConsumer ?? throw new InvalidOperationException("DLQ consumer is not initialized.");
 
-    private WebApplicationFactory<ScrapperApiMarker> ScrapperFactory =>
-        _scrapperFactory ?? throw new InvalidOperationException("Scrapper test factory is not initialized.");
+    private WebApplicationFactory<ScrapperApiMarker> ScrapperFactory => _scrapperFactory ?? throw new InvalidOperationException("Scrapper test factory is not initialized.");
 
     public async Task InitializeAsync()
     {

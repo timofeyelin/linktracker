@@ -2,5 +2,5 @@
 
 public enum OutboxEventType
 {
-    LinkUpdate
+    LinkUpdate,
 }

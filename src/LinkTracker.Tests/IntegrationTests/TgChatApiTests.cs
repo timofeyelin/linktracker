@@ -13,12 +13,15 @@ public class TgChatApiTests(ScrapperTestFactory factory)
 {
     private HttpClient GetClient(string accessType)
     {
-        return factory.CreateClientWithAccessType(accessType, services =>
-        {
-            services.AddSingleton(Substitute.For<IGithubClient>());
-            services.AddSingleton(Substitute.For<IStackOverflowClient>());
-            services.AddSingleton(Substitute.For<IBotClient>());
-        });
+        return factory.CreateClientWithAccessType(
+            accessType,
+            services =>
+            {
+                services.AddSingleton(Substitute.For<IGithubClient>());
+                services.AddSingleton(Substitute.For<IStackOverflowClient>());
+                services.AddSingleton(Substitute.For<IBotClient>());
+            }
+        );
     }
 
     private HttpRequestMessage CreateLinksRequest(HttpMethod method, string path, long chatId, object? body = null)
@@ -100,8 +103,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
         var link = $"https://github.com/test/repo_{Guid.NewGuid()}";
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
-        var addLinkResponse = await client.SendAsync(
-            CreateLinksRequest(HttpMethod.Post, "/links", chatId, new { link }));
+        var addLinkResponse = await client.SendAsync(CreateLinksRequest(HttpMethod.Post, "/links", chatId, new { link }));
 
         Assert.Equal(HttpStatusCode.OK, addLinkResponse.StatusCode);
     }
@@ -115,8 +117,7 @@ public class TgChatApiTests(ScrapperTestFactory factory)
         var chatId = TestChatIds.Next();
 
         (await client.PostAsync($"/tg-chat/{chatId}", null)).EnsureSuccessStatusCode();
-        var addTagResponse = await client.PostAsJsonAsync(
-            $"/tg-chat/{chatId}/tags", new AddTagRequest { Name = "test-tag" });
+        var addTagResponse = await client.PostAsJsonAsync($"/tg-chat/{chatId}/tags", new AddTagRequest { Name = "test-tag" });
 
         Assert.Equal(HttpStatusCode.Created, addTagResponse.StatusCode);
     }

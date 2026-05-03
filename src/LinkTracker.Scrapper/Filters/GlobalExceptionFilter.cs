@@ -16,7 +16,7 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
             ChatNotFoundException or LinkNotFoundException or TagNotFoundException => (404, exception.Message),
             ChatAlreadyExistsException or LinkAlreadyTrackedException or TagAlreadyExistsException => (409, exception.Message),
             NotSupportedLinkException or ArgumentException => (400, exception.Message),
-            _ => (500, "Произошла непредвиденная ошибка на сервере")
+            _ => (500, "Произошла непредвиденная ошибка на сервере"),
         };
 
         if (statusCode == 500)
@@ -25,8 +25,7 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
         }
         else
         {
-            logger.LogWarning("Бизнес-исключение {ExceptionType} ({StatusCode}): {Message}",
-                exception.GetType().Name, statusCode, exception.Message);
+            logger.LogWarning("Бизнес-исключение {ExceptionType} ({StatusCode}): {Message}", exception.GetType().Name, statusCode, exception.Message);
         }
 
         var errorResponse = new ApiErrorResponse
@@ -34,12 +33,8 @@ public class GlobalExceptionFilter(IHostEnvironment env, ILogger<GlobalException
             Description = description,
             Code = statusCode.ToString(),
             ExceptionName = exception.GetType().Name,
-            ExceptionMessage = env.IsDevelopment() || statusCode != 500
-                ? exception.Message
-                : "Скрыто в целях безопасности",
-            Stacktrace = env.IsDevelopment()
-                ? exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? []
-                : []
+            ExceptionMessage = env.IsDevelopment() || statusCode != 500 ? exception.Message : "Скрыто в целях безопасности",
+            Stacktrace = env.IsDevelopment() ? exception.StackTrace?.Split('\n').Select(s => s.Trim()).ToList() ?? [] : [],
         };
 
         context.Result = new ObjectResult(errorResponse) { StatusCode = statusCode };

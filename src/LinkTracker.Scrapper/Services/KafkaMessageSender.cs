@@ -25,9 +25,7 @@ public class KafkaMessageSender : IMessageSender, IDisposable
 
         var serializerConfig = new AvroSerializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
 
-        _producer = new ProducerBuilder<string, LinkUpdateEvent>(config)
-            .SetValueSerializer(new AvroSerializer<LinkUpdateEvent>(_schemaRegistry, serializerConfig))
-            .Build();
+        _producer = new ProducerBuilder<string, LinkUpdateEvent>(config).SetValueSerializer(new AvroSerializer<LinkUpdateEvent>(_schemaRegistry, serializerConfig)).Build();
     }
 
     public void Dispose()
@@ -38,11 +36,22 @@ public class KafkaMessageSender : IMessageSender, IDisposable
 
     public async Task SendAsync(LinkUpdate update, Guid eventId, CancellationToken cancellationToken = default)
     {
-        var avroEvent = new LinkUpdateEvent { id = update.Id, url = update.Url, description = update.Description, tgChatIds = update.ChatIds.ToList() };
+        var avroEvent = new LinkUpdateEvent
+        {
+            id = update.Id,
+            url = update.Url,
+            description = update.Description,
+            tgChatIds = update.ChatIds.ToList(),
+        };
 
         var headers = new Headers { { "eventId", Encoding.UTF8.GetBytes(eventId.ToString()) } };
 
-        var message = new Message<string, LinkUpdateEvent> { Key = update.Id.ToString(), Value = avroEvent, Headers = headers };
+        var message = new Message<string, LinkUpdateEvent>
+        {
+            Key = update.Id.ToString(),
+            Value = avroEvent,
+            Headers = headers,
+        };
 
         await _producer.ProduceAsync(_topic, message, cancellationToken);
     }

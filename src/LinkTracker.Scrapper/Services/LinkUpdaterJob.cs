@@ -52,7 +52,12 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                         return;
                     }
 
-                    var trackedLink = new TrackedLink { Id = link.Id, Url = link.Url, LastUpdatedAt = link.LastUpdatedAt };
+                    var trackedLink = new TrackedLink
+                    {
+                        Id = link.Id,
+                        Url = link.Url,
+                        LastUpdatedAt = link.LastUpdatedAt,
+                    };
 
                     var handler = handlers.FirstOrDefault(x => x.CanHandle(uri));
                     var updates = handler is null ? Array.Empty<LinkUpdate>() : await handler.GetUpdatesAsync(trackedLink, token);
@@ -71,7 +76,13 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                             }
 
                             var payload = JsonSerializer.Serialize(update with { ChatIds = filteredChatIds });
-                            var outboxMessage = new OutboxMessage { Id = Guid.NewGuid(), EventType = OutboxEventType.LinkUpdate, Payload = payload, CreatedAt = DateTimeOffset.UtcNow };
+                            var outboxMessage = new OutboxMessage
+                            {
+                                Id = Guid.NewGuid(),
+                                EventType = OutboxEventType.LinkUpdate,
+                                Payload = payload,
+                                CreatedAt = DateTimeOffset.UtcNow,
+                            };
 
                             await unitOfWork.Outboxes.AddAsync(outboxMessage, token);
                         }
@@ -103,7 +114,12 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
             var message = "Не удалось проверить некоторые ссылки из-за временных проблем:\n" + string.Join("\n", chatGroup.Select(x => $"• {x.Url}"));
 
             await messageSender.SendAsync(
-                new LinkUpdate { ChatIds = [chatGroup.Key], Description = message, Url = "System Report" },
+                new LinkUpdate
+                {
+                    ChatIds = [chatGroup.Key],
+                    Description = message,
+                    Url = "System Report",
+                },
                 Guid.NewGuid(),
                 ct
             );

@@ -7,13 +7,11 @@ using Telegram.Bot.Types.Enums;
 
 namespace LinkTracker.Bot.Services;
 
-public class BotPollingService(ITelegramBotClient botClient, UpdateHandler updateHandler, ILogger<BotPollingService> logger, IEnumerable<IBotCommand> commands)
-    : BackgroundService
+public class BotPollingService(ITelegramBotClient botClient, UpdateHandler updateHandler, ILogger<BotPollingService> logger, IEnumerable<IBotCommand> commands) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         logger.LogInformation("BotPollingService запущен. Настраиваем меню.");
-
 
         try
         {
@@ -34,18 +32,11 @@ public class BotPollingService(ITelegramBotClient botClient, UpdateHandler updat
         logger.LogInformation("Бот начинает слушать сообщения...");
         var receiverOptions = new ReceiverOptions { AllowedUpdates = [UpdateType.Message] };
 
-        await botClient.ReceiveAsync(
-            updateHandler,
-            receiverOptions,
-            stoppingToken
-        );
+        await botClient.ReceiveAsync(updateHandler, receiverOptions, stoppingToken);
     }
 
     private List<BotCommand> GetTelegramBotCommands()
     {
-        return commands
-            .DistinctBy(c => c.Command)
-            .Select(c => new BotCommand { Command = c.Command.Replace("/", ""), Description = c.Description })
-            .ToList();
+        return commands.DistinctBy(c => c.Command).Select(c => new BotCommand { Command = c.Command.Replace("/", ""), Description = c.Description }).ToList();
     }
 }

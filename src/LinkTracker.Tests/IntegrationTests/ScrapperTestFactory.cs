@@ -81,6 +81,8 @@ public class ScrapperTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAs
             builder.UseSetting("ConnectionStrings:DefaultConnection", connectionString);
         }
 
+        builder.UseSetting("Valkey:Enabled", "false");
+
         builder.ConfigureServices(services =>
         {
             var quartzDescriptors = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();

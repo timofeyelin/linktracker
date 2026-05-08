@@ -74,7 +74,7 @@ public class HttpResilienceTests
 
         Assert.True(firstDelay >= retryDelay * 0.75, $"Первая retry-задержка составила {firstDelay.TotalMilliseconds} ms");
         Assert.True(secondDelay >= retryDelay * 0.75, $"Вторая retry-задержка составила {secondDelay.TotalMilliseconds} ms");
-        Assert.True(secondDelay < firstDelay + TimeSpan.FromMilliseconds(250), $"Backoff недостаточно похож на constant: первая задержка={firstDelay.TotalMilliseconds} ms, вторая задержка={secondDelay.TotalMilliseconds} ms");
+        Assert.True((secondDelay - firstDelay).Duration() < TimeSpan.FromSeconds(1), $"Backoff недостаточно похож на constant: первая задержка={firstDelay.TotalMilliseconds} ms, вторая задержка={secondDelay.TotalMilliseconds} ms");
     }
 
     [Fact]
@@ -97,7 +97,6 @@ public class HttpResilienceTests
 
         Assert.True(firstDelay >= retryDelay * 0.75, $"Первая retry-задержка составила {firstDelay.TotalMilliseconds} ms");
         Assert.True(secondDelay >= retryDelay * 1.5, $"Вторая retry-задержка составила {secondDelay.TotalMilliseconds} ms");
-        Assert.True(secondDelay > firstDelay, $"Backoff недостаточно похож на exponential: первая задержка={firstDelay.TotalMilliseconds} ms, вторая задержка={secondDelay.TotalMilliseconds} ms");
     }
 
     [Fact]

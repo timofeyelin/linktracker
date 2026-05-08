@@ -71,12 +71,12 @@ public class ConfigurationTests
     }
 
     [Fact]
-    public async Task NotificationTypeConfiguration_ShouldUseKafkaByDefault()
+    public async Task NotificationTypeConfiguration_ShouldUseFallbackByDefault()
     {
         var descriptor = await GetMessageSenderDescriptorAsync();
 
-        Assert.Equal(typeof(KafkaMessageSender), descriptor.ImplementationType);
-        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+        Assert.Equal(typeof(FallbackMessageSender), descriptor.ImplementationType);
+        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
     }
 
     [Theory]
@@ -84,6 +84,8 @@ public class ConfigurationTests
     [InlineData("kafka", typeof(KafkaMessageSender))]
     [InlineData("HTTP", typeof(BotUpdateSender))]
     [InlineData("http", typeof(BotUpdateSender))]
+    [InlineData("Fallback", typeof(FallbackMessageSender))]
+    [InlineData("fallback", typeof(FallbackMessageSender))]
     public async Task NotificationTypeConfiguration_ShouldResolveExpectedMessageSender(string notificationType, Type expectedType)
     {
         var descriptor = await GetMessageSenderDescriptorAsync(notificationType);

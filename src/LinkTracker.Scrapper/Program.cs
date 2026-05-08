@@ -5,10 +5,10 @@ using LinkTracker.Scrapper.Clients;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.DataAccess.Orm.Orm;
 using LinkTracker.Scrapper.DataAccess.Sql.Sql;
+using LinkTracker.Scrapper.Extensions;
 using LinkTracker.Scrapper.Filters;
 using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Services;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
@@ -23,6 +23,19 @@ builder.Services.AddNpgsqlDataSource(connectionString);
 
 builder.Services.AddOptions<ScrapperOptions>().Bind(builder.Configuration).ValidateOnStart();
 builder
+    .Services.AddOptions<OutgoingHttpResilienceOptions>()
+    .Bind(builder.Configuration.GetSection("HttpResilience"))
+    .Validate(options => options.TotalRequestTimeout > TimeSpan.Zero, "HttpResilience:TotalRequestTimeout должен быть больше 0")
+    .Validate(options => options.AttemptTimeout > TimeSpan.Zero, "HttpResilience:AttemptTimeout должен быть больше 0")
+    .Validate(options => options.Retry.MaxRetryAttempts >= 0, "HttpResilience:Retry:MaxRetryAttempts должен быть больше или равен 0")
+    .Validate(options => options.Retry.Delay > TimeSpan.Zero, "HttpResilience:Retry:Delay должен быть больше 0")
+    .Validate(options => options.Retry.RetryableStatusCodes.Length > 0, "HttpResilience:Retry:RetryableStatusCodes не должен быть пустым")
+    .Validate(options => options.CircuitBreaker.FailureRateThreshold is > 0 and <= 100, "HttpResilience:CircuitBreaker:FailureRateThreshold должен быть от 1 до 100")
+    .Validate(options => options.CircuitBreaker.MinimumThroughput > 0, "HttpResilience:CircuitBreaker:MinimumThroughput должен быть больше 0")
+    .Validate(options => options.CircuitBreaker.SamplingDuration > TimeSpan.Zero, "HttpResilience:CircuitBreaker:SamplingDuration должен быть больше 0")
+    .Validate(options => options.CircuitBreaker.BreakDuration > TimeSpan.Zero, "HttpResilience:CircuitBreaker:BreakDuration должен быть больше 0")
+    .ValidateOnStart();
+builder
     .Services.AddOptions<IpRateLimitingOptions>()
     .Bind(builder.Configuration.GetSection("RateLimiting"))
     .Validate(options => options.PermitLimit > 0, "RateLimiting:PermitLimit должен быть больше 0")
@@ -30,6 +43,7 @@ builder
     .Validate(options => options.QueueLimit >= 0, "RateLimiting:QueueLimit должен быть больше или равен 0")
     .ValidateOnStart();
 var rateLimitingOptions = builder.Configuration.GetSection("RateLimiting").Get<IpRateLimitingOptions>() ?? new IpRateLimitingOptions();
+var httpResilienceOptions = builder.Configuration.GetSection("HttpResilience").Get<OutgoingHttpResilienceOptions>() ?? new OutgoingHttpResilienceOptions();
 
 builder
     .Services.AddOptions<ValkeyOptions>()
@@ -98,9 +112,15 @@ else if (scrapperOptions.NotificationType == NotificationTransport.HTTP)
 {
     builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
 }
+else if (scrapperOptions.NotificationType == NotificationTransport.Fallback)
+{
+    builder.Services.AddScoped<BotUpdateSender>();
+    builder.Services.AddSingleton<KafkaMessageSender>();
+    builder.Services.AddScoped<IMessageSender, FallbackMessageSender>();
+}
 else
 {
-    throw new InvalidOperationException("Неизвестный тип транспорта уведомлений. Укажите 'Kafka' или 'HTTP' в конфигурации.");
+    throw new InvalidOperationException("Неизвестный тип транспорта уведомлений. Укажите 'Kafka', 'HTTP' или 'Fallback' в конфигурации.");
 }
 
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
@@ -143,7 +163,7 @@ builder
             }
         }
     )
-    .AddStandardResilienceHandler();
+    .AddConfiguredStandardResilienceHandler(httpResilienceOptions);
 
 builder
     .Services.AddHttpClient<IBotClient, BotClient>(
@@ -159,7 +179,7 @@ builder
             client.BaseAddress = new Uri(botOptions.BaseAddress);
         }
     )
-    .AddStandardResilienceHandler();
+    .AddConfiguredStandardResilienceHandler(httpResilienceOptions);
 
 builder.Services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
 builder.Services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
@@ -180,7 +200,7 @@ builder
         }
     )
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate })
-    .AddStandardResilienceHandler();
+    .AddConfiguredStandardResilienceHandler(httpResilienceOptions);
 builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
 {
     var options = sp.GetRequiredService<IOptions<KafkaOptions>>().Value;
@@ -209,4 +229,5 @@ app.Run();
 namespace LinkTracker.Scrapper
 {
     public class ScrapperApiMarker { }
+    
 }

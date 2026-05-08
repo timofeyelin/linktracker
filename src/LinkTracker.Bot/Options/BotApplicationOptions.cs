@@ -9,4 +9,5 @@ public enum NotificationTransport
 {
     Kafka,
     HTTP,
+    Fallback,
 }

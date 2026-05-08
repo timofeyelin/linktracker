@@ -17,7 +17,7 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
             Payload = message.Payload,
             CreatedAt = message.CreatedAt,
             ProcessedAt = message.ProcessedAt,
-            Error = message.Error,
+            Error = message.Error
         };
 
         dbContext.OutboxMessages.Add(entity);
@@ -34,12 +34,12 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
         var entities = await dbContext
             .OutboxMessages.FromSql(
                 $"""
-                SELECT * FROM outbox_messages 
-                WHERE processed_at IS NULL 
-                ORDER BY created_at 
-                LIMIT {batchSize} 
-                FOR UPDATE SKIP LOCKED
-                """
+                 SELECT * FROM outbox_messages 
+                 WHERE processed_at IS NULL 
+                 ORDER BY created_at 
+                 LIMIT {batchSize} 
+                 FOR UPDATE SKIP LOCKED
+                 """
             )
             .ToListAsync(cancellationToken);
 
@@ -51,7 +51,7 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
                 Payload = e.Payload,
                 CreatedAt = e.CreatedAt,
                 ProcessedAt = e.ProcessedAt,
-                Error = e.Error,
+                Error = e.Error
             })
             .ToList();
     }

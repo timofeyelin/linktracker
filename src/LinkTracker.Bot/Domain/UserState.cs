@@ -6,5 +6,5 @@ public enum UserState
     WaitingForUntrackUrl = 1,
     WaitingForTrackUrl = 2,
     WaitingForTrackTags = 3,
-    WaitingForTrackFilters = 4,
+    WaitingForTrackFilters = 4
 }

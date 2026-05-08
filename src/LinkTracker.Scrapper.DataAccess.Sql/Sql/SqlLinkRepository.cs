@@ -22,35 +22,30 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
         try
         {
             const string insertSql = """
-                INSERT INTO links (url, source)
-                VALUES (@Url, @Source)
-                ON CONFLICT (url) DO NOTHING;
-                """;
+                                     INSERT INTO links (url, source)
+                                     VALUES (@Url, @Source)
+                                     ON CONFLICT (url) DO NOTHING;
+                                     """;
             await connection.ExecuteAsync(new CommandDefinition(insertSql, new { Url = url, Source = source }, transaction, cancellationToken: cancellationToken));
             const string selectSql = """
-                SELECT 
-                    id, 
-                    url, 
-                    last_observed_update_at AS last_updated_at
-                FROM links
-                WHERE url = @Url;
-                """;
+                                     SELECT 
+                                         id, 
+                                         url, 
+                                         last_observed_update_at AS last_updated_at
+                                     FROM links
+                                     WHERE url = @Url;
+                                     """;
             var link = await connection.QuerySingleAsync<TrackedLink>(new CommandDefinition(selectSql, new { Url = url }, transaction, cancellationToken: cancellationToken));
             link.ChatId = chatId;
             const string subSql = """
-                INSERT INTO subscriptions (chat_id, link_id, filters)
-                VALUES (@ChatId, @LinkId, @Filters)
-                RETURNING id;
-                """;
+                                  INSERT INTO subscriptions (chat_id, link_id, filters)
+                                  VALUES (@ChatId, @LinkId, @Filters)
+                                  RETURNING id;
+                                  """;
             var subId = await connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(
                     subSql,
-                    new
-                    {
-                        ChatId = chatId,
-                        LinkId = link.Id,
-                        Filters = filters.ToArray(),
-                    },
+                    new { ChatId = chatId, LinkId = link.Id, Filters = filters.ToArray() },
                     transaction,
                     cancellationToken: cancellationToken
                 )
@@ -59,27 +54,22 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
             if (tags.Any())
             {
                 const string insertTagsSql = """
-                    INSERT INTO tags (chat_id, name)
-                    SELECT @ChatId, unnest(@Tags::text[])
-                    ON CONFLICT (chat_id, lower(name)) DO NOTHING; 
-                    """;
+                                             INSERT INTO tags (chat_id, name)
+                                             SELECT @ChatId, unnest(@Tags::text[])
+                                             ON CONFLICT (chat_id, lower(name)) DO NOTHING; 
+                                             """;
                 await connection.ExecuteAsync(new CommandDefinition(insertTagsSql, new { ChatId = chatId, Tags = tags.ToArray() }, transaction, cancellationToken: cancellationToken));
 
                 const string linkTagsSql = """
-                    INSERT INTO subscription_tags (subscription_id, tag_id, chat_id)
-                    SELECT @SubId, t.id, @ChatId
-                    FROM tags t
-                    WHERE t.chat_id = @ChatId AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])));
-                    """;
+                                           INSERT INTO subscription_tags (subscription_id, tag_id, chat_id)
+                                           SELECT @SubId, t.id, @ChatId
+                                           FROM tags t
+                                           WHERE t.chat_id = @ChatId AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])));
+                                           """;
                 await connection.ExecuteAsync(
                     new CommandDefinition(
                         linkTagsSql,
-                        new
-                        {
-                            SubId = subId,
-                            ChatId = chatId,
-                            Tags = tags.ToArray(),
-                        },
+                        new { SubId = subId, ChatId = chatId, Tags = tags.ToArray() },
                         transaction,
                         cancellationToken: cancellationToken
                     )
@@ -116,26 +106,26 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
     public async Task<TrackedLink?> RemoveAsync(long chatId, string url, CancellationToken cancellationToken)
     {
         var sql = """
-            WITH deleted_sub AS (
-                DELETE FROM subscriptions
-                WHERE chat_id = @ChatId AND link_id = (SELECT id FROM links WHERE url = @Url)
-                RETURNING link_id, chat_id, id AS sub_id, filters 
-            )
-            SELECT 
-                l.id, 
-                d.chat_id,
-                l.url, 
-                d.filters,
-                l.last_observed_update_at AS last_updated_at,
-                ARRAY(
-                    SELECT t.name 
-                    FROM subscription_tags st
-                    JOIN tags t ON st.tag_id = t.id
-                    WHERE st.subscription_id = d.sub_id
-                ) AS Tags
-            FROM links l
-            JOIN deleted_sub d ON l.id = d.link_id;
-            """;
+                  WITH deleted_sub AS (
+                      DELETE FROM subscriptions
+                      WHERE chat_id = @ChatId AND link_id = (SELECT id FROM links WHERE url = @Url)
+                      RETURNING link_id, chat_id, id AS sub_id, filters 
+                  )
+                  SELECT 
+                      l.id, 
+                      d.chat_id,
+                      l.url, 
+                      d.filters,
+                      l.last_observed_update_at AS last_updated_at,
+                      ARRAY(
+                          SELECT t.name 
+                          FROM subscription_tags st
+                          JOIN tags t ON st.tag_id = t.id
+                          WHERE st.subscription_id = d.sub_id
+                      ) AS Tags
+                  FROM links l
+                  JOIN deleted_sub d ON l.id = d.link_id;
+                  """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -150,7 +140,7 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
                 Url = dto.Url,
                 Filters = dto.Filters?.ToList() ?? [],
                 Tags = dto.Tags?.ToList() ?? [],
-                LastUpdatedAt = dto.LastUpdatedAt,
+                LastUpdatedAt = dto.LastUpdatedAt
             };
         }
 
@@ -163,53 +153,47 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
         var hasTags = tags is { Length: > 0 };
 
         var sql = """
-            SELECT 
-                l.id, 
-                s.chat_id, 
-                l.url, 
-                s.filters,
-                l.last_observed_update_at AS last_updated_at,
-                ARRAY(
-                    SELECT t.name 
-                    FROM subscription_tags st
-                    JOIN tags t ON st.tag_id = t.id
-                    WHERE st.subscription_id = s.id
-                ) AS Tags
-            FROM links l
-            JOIN subscriptions s ON l.id = s.link_id
-            WHERE s.chat_id = @ChatId
-            """;
+                  SELECT 
+                      l.id, 
+                      s.chat_id, 
+                      l.url, 
+                      s.filters,
+                      l.last_observed_update_at AS last_updated_at,
+                      ARRAY(
+                          SELECT t.name 
+                          FROM subscription_tags st
+                          JOIN tags t ON st.tag_id = t.id
+                          WHERE st.subscription_id = s.id
+                      ) AS Tags
+                  FROM links l
+                  JOIN subscriptions s ON l.id = s.link_id
+                  WHERE s.chat_id = @ChatId
+                  """;
 
         if (hasTags)
         {
             sql += """
-                  AND EXISTS (
-                      SELECT 1 
-                      FROM subscription_tags st
-                      JOIN tags t ON st.tag_id = t.id
-                      WHERE st.subscription_id = s.id AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])))
-                  )
-                """;
+                     AND EXISTS (
+                         SELECT 1 
+                         FROM subscription_tags st
+                         JOIN tags t ON st.tag_id = t.id
+                         WHERE st.subscription_id = s.id AND lower(t.name) = ANY(SELECT lower(unnest(@Tags::text[])))
+                     )
+                   """;
         }
 
         sql += """
 
-               ORDER BY l.id
-               LIMIT @Limit OFFSET @Offset;
-            """;
+                  ORDER BY l.id
+                  LIMIT @Limit OFFSET @Offset;
+               """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         var dto = await connection.QueryAsync<TrackedLinkDto>(
             new CommandDefinition(
                 sql,
-                new
-                {
-                    ChatId = chatId,
-                    Limit = limit,
-                    Offset = offset,
-                    Tags = tags ?? [],
-                },
+                new { ChatId = chatId, Limit = limit, Offset = offset, Tags = tags ?? [] },
                 cancellationToken: cancellationToken
             )
         );
@@ -221,7 +205,7 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
             Url = d.Url,
             Filters = d.Filters?.ToList() ?? [],
             Tags = d.Tags?.ToList() ?? [],
-            LastUpdatedAt = d.LastUpdatedAt,
+            LastUpdatedAt = d.LastUpdatedAt
         })
             .ToList();
     }
@@ -229,12 +213,12 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
     public async Task<bool> ExistsAsync(long chatId, string url, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT EXISTS (
-                SELECT 1 FROM subscriptions s
-                JOIN links l ON s.link_id = l.id
-                WHERE s.chat_id = @ChatId AND l.url = @Url
-            );
-            """;
+                           SELECT EXISTS (
+                               SELECT 1 FROM subscriptions s
+                               JOIN links l ON s.link_id = l.id
+                               WHERE s.chat_id = @ChatId AND l.url = @Url
+                           );
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         return await connection.ExecuteScalarAsync<bool>(new CommandDefinition(sql, new { ChatId = chatId, Url = url }, cancellationToken: cancellationToken));
@@ -243,24 +227,24 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
     public async Task<List<TrackedLink>> GetAllLinksAsync(int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT
-                l.id,
-                s.chat_id,
-                l.url,
-                s.filters,
-                l.last_observed_update_at AS last_updated_at,
-                l.last_checked_at,
-                ARRAY(
-                    SELECT t.name
-                    FROM subscription_tags st
-                    JOIN tags t ON st.tag_id = t.id
-                    WHERE st.subscription_id = s.id
-                ) AS Tags
-            FROM subscriptions s
-            INNER JOIN links l ON s.link_id = l.id
-            ORDER BY l.id, s.id
-            LIMIT @Limit OFFSET @Offset;
-            """;
+                           SELECT
+                               l.id,
+                               s.chat_id,
+                               l.url,
+                               s.filters,
+                               l.last_observed_update_at AS last_updated_at,
+                               l.last_checked_at,
+                               ARRAY(
+                                   SELECT t.name
+                                   FROM subscription_tags st
+                                   JOIN tags t ON st.tag_id = t.id
+                                   WHERE st.subscription_id = s.id
+                               ) AS Tags
+                           FROM subscriptions s
+                           INNER JOIN links l ON s.link_id = l.id
+                           ORDER BY l.id, s.id
+                           LIMIT @Limit OFFSET @Offset;
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -274,7 +258,7 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
             Filters = d.Filters?.ToList() ?? [],
             Tags = d.Tags?.ToList() ?? [],
             LastUpdatedAt = d.LastUpdatedAt,
-            LastCheckedAt = d.LastCheckedAt,
+            LastCheckedAt = d.LastCheckedAt
         })
             .ToList();
     }
@@ -282,55 +266,49 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
     public async Task<List<LinkForUpdate>> GetLinksForUpdateAsync(int batchSize, TimeSpan expirationTime, CancellationToken cancellationToken)
     {
         const string sql = """
-            WITH links_for_update AS (
-                SELECT id
-                FROM links
-                WHERE (last_checked_at IS NULL OR last_checked_at <= now() - @ExpirationTime)
-                    AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
-                ORDER BY last_checked_at ASC NULLS FIRST, id ASC
-                LIMIT @BatchSize
-                FOR UPDATE SKIP LOCKED
-            ),
-            reserved_links AS (
-                UPDATE links l
-                SET last_checked_at = now()
-                FROM links_for_update u
-                WHERE l.id = u.id
-                RETURNING l.id, l.url, l.last_observed_update_at
-            )
-            SELECT
-                 u.id AS Id,
-                 u.url AS Url,
-                 u.last_observed_update_at AS LastUpdatedAt,
-                 jsonb_agg(
-                     jsonb_build_object(
-                         'chat_id', s.chat_id,
-                         'filters', s.filters,
-                         'tags', COALESCE((
-                             SELECT array_to_json(array_agg(t.name))::jsonb
-                             FROM subscription_tags st
-                             JOIN tags t ON st.tag_id = t.id
-                             WHERE st.subscription_id = s.id
-                         ), '[]'::jsonb)
-                     )
-                 ) AS SubscriptionsJson
-            FROM reserved_links u
-            INNER JOIN subscriptions s ON s.link_id = u.id
-            GROUP BY u.id, u.url, u.last_observed_update_at;
-            """;
+                           WITH links_for_update AS (
+                               SELECT id
+                               FROM links
+                               WHERE (last_checked_at IS NULL OR last_checked_at <= now() - @ExpirationTime)
+                                   AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
+                               ORDER BY last_checked_at ASC NULLS FIRST, id ASC
+                               LIMIT @BatchSize
+                               FOR UPDATE SKIP LOCKED
+                           ),
+                           reserved_links AS (
+                               UPDATE links l
+                               SET last_checked_at = now()
+                               FROM links_for_update u
+                               WHERE l.id = u.id
+                               RETURNING l.id, l.url, l.last_observed_update_at
+                           )
+                           SELECT
+                                u.id AS Id,
+                                u.url AS Url,
+                                u.last_observed_update_at AS LastUpdatedAt,
+                                jsonb_agg(
+                                    jsonb_build_object(
+                                        'chat_id', s.chat_id,
+                                        'filters', s.filters,
+                                        'tags', COALESCE((
+                                            SELECT array_to_json(array_agg(t.name))::jsonb
+                                            FROM subscription_tags st
+                                            JOIN tags t ON st.tag_id = t.id
+                                            WHERE st.subscription_id = s.id
+                                        ), '[]'::jsonb)
+                                    )
+                                ) AS SubscriptionsJson
+                           FROM reserved_links u
+                           INNER JOIN subscriptions s ON s.link_id = u.id
+                           GROUP BY u.id, u.url, u.last_observed_update_at;
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         var dbResult = await connection.QueryAsync<TrackedLinkDbDto>(new CommandDefinition(sql, new { BatchSize = batchSize, ExpirationTime = expirationTime }, cancellationToken: cancellationToken));
 
         var groupedLinks = dbResult
-            .Select(row => new LinkForUpdate
-            {
-                Id = row.Id,
-                Url = row.Url,
-                LastUpdatedAt = row.LastUpdatedAt,
-                Subscriptions = JsonSerializer.Deserialize<List<SubscriptionJsonDto>>(row.SubscriptionsJson) ?? [],
-            })
+            .Select(row => new LinkForUpdate { Id = row.Id, Url = row.Url, LastUpdatedAt = row.LastUpdatedAt, Subscriptions = JsonSerializer.Deserialize<List<SubscriptionJsonDto>>(row.SubscriptionsJson) ?? [] })
             .ToList();
 
         return groupedLinks;
@@ -339,11 +317,11 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
     public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
         const string sql = """
-            UPDATE links
-            SET last_observed_update_at = @NewUpdatedAt,
-                last_checked_at = now()
-            WHERE id = @Id;
-            """;
+                           UPDATE links
+                           SET last_observed_update_at = @NewUpdatedAt,
+                               last_checked_at = now()
+                           WHERE id = @Id;
+                           """;
 
         var ownsConnection = transactionContext.Connection == null;
         var connection = await GetConnectionAsync(cancellationToken);
@@ -368,10 +346,10 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
     public async Task UpdateLinkCheckedAtAsync(long id, DateTimeOffset checkedAt, CancellationToken cancellationToken)
     {
         const string sql = """
-            UPDATE links
-            SET last_checked_at = @CheckedAt
-            WHERE id = @Id;
-            """;
+                           UPDATE links
+                           SET last_checked_at = @CheckedAt
+                           WHERE id = @Id;
+                           """;
 
         var ownsConnection = transactionContext.Connection == null;
         var connection = await GetConnectionAsync(cancellationToken);
@@ -401,10 +379,10 @@ public class SqlLinkRepository(NpgsqlDataSource dataSource, ISqlTransactionConte
         }
 
         const string sql = """
-            UPDATE links
-            SET last_checked_at = @CheckedAt
-            WHERE id = ANY(@Ids);
-            """;
+                           UPDATE links
+                           SET last_checked_at = @CheckedAt
+                           WHERE id = ANY(@Ids);
+                           """;
 
         var ownsConnection = transactionContext.Connection == null;
         var connection = await GetConnectionAsync(cancellationToken);

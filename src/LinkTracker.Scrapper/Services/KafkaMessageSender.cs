@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace LinkTracker.Scrapper.Services;
 
-public class KafkaMessageSender : IMessageSender, IDisposable
+public class KafkaMessageSender : IKafkaNotificationSender, IDisposable
 {
     private readonly IProducer<string, LinkUpdateEvent> _producer;
     private readonly ISchemaRegistryClient _schemaRegistry;
@@ -36,22 +36,11 @@ public class KafkaMessageSender : IMessageSender, IDisposable
 
     public async Task SendAsync(LinkUpdate update, Guid eventId, CancellationToken cancellationToken = default)
     {
-        var avroEvent = new LinkUpdateEvent
-        {
-            id = update.Id,
-            url = update.Url,
-            description = update.Description,
-            tgChatIds = update.ChatIds.ToList(),
-        };
+        var avroEvent = new LinkUpdateEvent { id = update.Id, url = update.Url, description = update.Description, tgChatIds = update.ChatIds.ToList() };
 
         var headers = new Headers { { "eventId", Encoding.UTF8.GetBytes(eventId.ToString()) } };
 
-        var message = new Message<string, LinkUpdateEvent>
-        {
-            Key = update.Id.ToString(),
-            Value = avroEvent,
-            Headers = headers,
-        };
+        var message = new Message<string, LinkUpdateEvent> { Key = update.Id.ToString(), Value = avroEvent, Headers = headers };
 
         await _producer.ProduceAsync(_topic, message, cancellationToken);
     }

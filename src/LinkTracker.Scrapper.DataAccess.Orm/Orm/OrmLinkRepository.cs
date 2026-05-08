@@ -37,12 +37,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                     throw new LinkAlreadyTrackedException($"Вы уже отслеживаете ссылку {url}");
                 }
 
-                var subscription = new SubscriptionEntity
-                {
-                    ChatId = chatId,
-                    Link = link,
-                    Filters = filters,
-                };
+                var subscription = new SubscriptionEntity { ChatId = chatId, Link = link, Filters = filters };
                 dbContext.Subscriptions.Add(subscription);
 
                 if (tags.Count != 0)
@@ -62,12 +57,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                         }
 
                         subscription.SubscriptionTags.Add(
-                            new SubscriptionTagEntity
-                            {
-                                ChatId = chatId,
-                                Tag = tagEntity,
-                                Subscription = subscription,
-                            }
+                            new SubscriptionTagEntity { ChatId = chatId, Tag = tagEntity, Subscription = subscription }
                         );
                     }
                 }
@@ -81,7 +71,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                     Url = link.Url,
                     Tags = tags,
                     Filters = filters,
-                    LastUpdatedAt = link.LastObservedUpdateAt,
+                    LastUpdatedAt = link.LastObservedUpdateAt
                 };
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" } pgEx)
@@ -122,7 +112,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
             Url = subscription.Link.Url,
             Filters = subscription.Filters,
             Tags = subscription.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-            LastUpdatedAt = subscription.Link.LastObservedUpdateAt,
+            LastUpdatedAt = subscription.Link.LastObservedUpdateAt
         };
 
         dbContext.Subscriptions.Remove(subscription);
@@ -151,7 +141,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                     Url = s.Link.Url,
                     Filters = s.Filters,
                     Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-                    LastUpdatedAt = s.Link.LastObservedUpdateAt,
+                    LastUpdatedAt = s.Link.LastObservedUpdateAt
                 })
                 .ToListAsync(cancellationToken);
         }
@@ -172,7 +162,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                 Url = s.Link.Url,
                 Filters = s.Filters,
                 Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-                LastUpdatedAt = s.Link.LastObservedUpdateAt,
+                LastUpdatedAt = s.Link.LastObservedUpdateAt
             })
             .ToListAsync(cancellationToken);
     }
@@ -198,7 +188,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                 Filters = s.Filters,
                 Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
                 LastUpdatedAt = s.Link.LastObservedUpdateAt,
-                LastCheckedAt = s.Link.LastCheckedAt,
+                LastCheckedAt = s.Link.LastCheckedAt
             })
             .ToListAsync(cancellationToken);
     }
@@ -209,20 +199,20 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
             .Links.FromSqlInterpolated(
                 $"""
 
-                            WITH links_for_update AS (
-                                SELECT id FROM links
-                                WHERE (last_checked_at IS NULL OR last_checked_at <= now() - {expirationTime})
-                                  AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
-                                ORDER BY last_checked_at ASC NULLS FIRST, id ASC
-                                LIMIT {batchSize}
-                                FOR UPDATE SKIP LOCKED
-                            )
-                            UPDATE links l
-                            SET last_checked_at = now()
-                            FROM links_for_update u
-                            WHERE l.id = u.id
-                            RETURNING l.*
-                """
+                             WITH links_for_update AS (
+                                 SELECT id FROM links
+                                 WHERE (last_checked_at IS NULL OR last_checked_at <= now() - {expirationTime})
+                                   AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
+                                 ORDER BY last_checked_at ASC NULLS FIRST, id ASC
+                                 LIMIT {batchSize}
+                                 FOR UPDATE SKIP LOCKED
+                             )
+                             UPDATE links l
+                             SET last_checked_at = now()
+                             FROM links_for_update u
+                             WHERE l.id = u.id
+                             RETURNING l.*
+                 """
             )
             .AsNoTracking()
             .ToListAsync(cancellationToken);
@@ -242,13 +232,8 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                 Url = l.Url,
                 LastUpdatedAt = l.LastObservedUpdateAt,
                 Subscriptions = l
-                    .Subscriptions.Select(s => new SubscriptionJsonDto
-                    {
-                        ChatId = s.ChatId,
-                        Filters = s.Filters,
-                        Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-                    })
-                    .ToList(),
+                    .Subscriptions.Select(s => new SubscriptionJsonDto { ChatId = s.ChatId, Filters = s.Filters, Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList() })
+                    .ToList()
             })
             .ToListAsync(cancellationToken);
     }

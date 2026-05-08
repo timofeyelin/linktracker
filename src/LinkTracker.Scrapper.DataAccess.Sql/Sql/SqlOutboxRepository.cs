@@ -11,9 +11,9 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
     public async Task AddAsync(OutboxMessage message, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            INSERT INTO outbox_messages (id, event_type, payload, created_at, processed_at, error_text)
-            VALUES (@Id, @EventType, @Payload::jsonb, @CreatedAt, @ProcessedAt, @Error);
-            """;
+                           INSERT INTO outbox_messages (id, event_type, payload, created_at, processed_at, error_text)
+                           VALUES (@Id, @EventType, @Payload::jsonb, @CreatedAt, @ProcessedAt, @Error);
+                           """;
 
         var ownsConnection = transactionContext.Connection == null;
         var conn = await GetConnectionAsync(cancellationToken);
@@ -29,7 +29,7 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
                         message.Payload,
                         message.CreatedAt,
                         message.ProcessedAt,
-                        message.Error,
+                        message.Error
                     },
                     GetTransaction(),
                     cancellationToken: cancellationToken
@@ -53,14 +53,14 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
         }
 
         const string sql = """
-            SELECT id AS Id, event_type AS EventTypeStr, payload::text AS Payload, 
-                   created_at AS CreatedAt, processed_at AS ProcessedAt, error_text AS Error
-            FROM outbox_messages
-            WHERE processed_at IS NULL 
-            ORDER BY created_at
-            LIMIT @BatchSize
-            FOR UPDATE SKIP LOCKED;
-            """;
+                           SELECT id AS Id, event_type AS EventTypeStr, payload::text AS Payload, 
+                                  created_at AS CreatedAt, processed_at AS ProcessedAt, error_text AS Error
+                           FROM outbox_messages
+                           WHERE processed_at IS NULL 
+                           ORDER BY created_at
+                           LIMIT @BatchSize
+                           FOR UPDATE SKIP LOCKED;
+                           """;
 
         var messages = await transactionContext.Connection.QueryAsync<OutboxMessageRow>(new CommandDefinition(sql, new { BatchSize = batchSize }, transactionContext.Transaction, cancellationToken: cancellationToken));
 
@@ -72,7 +72,7 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
                 Payload = m.Payload,
                 CreatedAt = m.CreatedAt,
                 ProcessedAt = m.ProcessedAt,
-                Error = m.Error,
+                Error = m.Error
             })
             .ToList();
     }
@@ -80,10 +80,10 @@ public class SqlOutboxRepository(NpgsqlDataSource dataSource, ISqlTransactionCon
     public async Task MarkAsProcessedAsync(Guid id, CancellationToken cancellationToken = default)
     {
         const string sql = """
-            UPDATE outbox_messages
-            SET processed_at = now()
-            WHERE id = @Id;
-            """;
+                           UPDATE outbox_messages
+                           SET processed_at = now()
+                           WHERE id = @Id;
+                           """;
 
         var ownsConnection = transactionContext.Connection == null;
         var conn = await GetConnectionAsync(cancellationToken);

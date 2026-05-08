@@ -30,11 +30,7 @@ public class TrackUrlHandlerTests
     [Fact]
     public async Task HandleAsync_InvalidUrl_ShouldNotifyUser()
     {
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = "tbank://github.com/user/repo",
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = "tbank://github.com/user/repo" };
 
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 
@@ -45,11 +41,7 @@ public class TrackUrlHandlerTests
     public async Task HandleAsync_UnsupportedHost_ShouldNotifyUserAndNotCallApi()
     {
         var unsupportedUrl = "https://google.com/search?q=test";
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = unsupportedUrl,
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = unsupportedUrl };
 
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 
@@ -66,11 +58,7 @@ public class TrackUrlHandlerTests
 
         _scrapperClientMock.CheckLinkExistsAsync(_chatId, duplicateUrl, Arg.Any<CancellationToken>()).Returns(true);
 
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = duplicateUrl,
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = duplicateUrl };
 
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 

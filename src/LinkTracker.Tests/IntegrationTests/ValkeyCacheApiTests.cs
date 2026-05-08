@@ -123,15 +123,9 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
             {
                 Links =
                 [
-                    new LinkResponse
-                    {
-                        Id = 123,
-                        Url = cachedLink,
-                        Tags = [],
-                        Filters = [],
-                    },
+                    new LinkResponse { Id = 123, Url = cachedLink, Tags = [], Filters = [] }
                 ],
-                Size = 1,
+                Size = 1
             },
             TimeSpan.FromMinutes(1)
         );
@@ -165,15 +159,9 @@ public class ValkeyCacheApiTests(ScrapperValkeyTestFactory factory)
             {
                 Links =
                 [
-                    new LinkResponse
-                    {
-                        Id = 456,
-                        Url = cachedLink,
-                        Tags = [],
-                        Filters = [],
-                    },
+                    new LinkResponse { Id = 456, Url = cachedLink, Tags = [], Filters = [] }
                 ],
-                Size = 1,
+                Size = 1
             },
             TimeSpan.FromMinutes(1)
         );

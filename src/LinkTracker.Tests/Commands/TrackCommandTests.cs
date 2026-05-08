@@ -33,11 +33,7 @@ public class TrackCommandTests
     [Fact]
     public async Task ExecuteAsync_NoUrlProvided_ShouldPromptForUrlAndSetState()
     {
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = "/track",
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = "/track" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
@@ -50,11 +46,7 @@ public class TrackCommandTests
     public async Task ExecuteAsync_UrlProvidedWithCommand_ShouldPassToHandler()
     {
         var url = "https://github.com/test/repo";
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = $"/track {url}",
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = $"/track {url}" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 

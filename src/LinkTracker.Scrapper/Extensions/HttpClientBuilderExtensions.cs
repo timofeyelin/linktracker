@@ -1,6 +1,5 @@
 using System.Net;
 using LinkTracker.Scrapper.Options;
-using Microsoft.Extensions.Http.Resilience;
 using Polly;
 using Polly.Timeout;
 
@@ -19,7 +18,7 @@ public static class HttpClientBuilderExtensions
 
             options.Retry.MaxRetryAttempts = resilienceOptions.Retry.MaxRetryAttempts;
             options.Retry.Delay = resilienceOptions.Retry.Delay;
-            options.Retry.BackoffType = DelayBackoffType.Constant;
+            options.Retry.BackoffType = ToPollyBackoffType(resilienceOptions.Retry.BackoffType);
             options.Retry.UseJitter = false;
             options.Retry.ShouldHandle = args => ValueTask.FromResult(IsRetryable(args.Outcome, retryableStatusCodes));
             options.Retry.ShouldRetryAfterHeader = false;
@@ -31,6 +30,16 @@ public static class HttpClientBuilderExtensions
         });
 
         return builder;
+    }
+
+    private static DelayBackoffType ToPollyBackoffType(HttpRetryBackoffType backoffType)
+    {
+        return backoffType switch
+        {
+            HttpRetryBackoffType.Constant => DelayBackoffType.Constant,
+            HttpRetryBackoffType.Exponential => DelayBackoffType.Exponential,
+            _ => throw new InvalidOperationException($"Неподдерживаемый тип backoff для retry: {backoffType}")
+        };
     }
 
     private static bool IsRetryable(Outcome<HttpResponseMessage> outcome, ISet<HttpStatusCode> retryableStatusCodes)

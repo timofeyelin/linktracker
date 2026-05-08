@@ -34,11 +34,7 @@ public class UntrackUrlHandlerTests
     public async Task HandleAsync_ValidUrlProvided_ShouldRemoveLinkAndClearState()
     {
         var url = "https://github.com/test/repo";
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = url,
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = url };
 
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 
@@ -53,11 +49,7 @@ public class UntrackUrlHandlerTests
     public async Task HandleAsync_LinkNotFound_ShouldNotifyNotFoundMessage()
     {
         var url = "https://github.com/test/not-found-repo";
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = url,
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = url };
 
         _scrapperClientMock.RemoveLinkAsync(_chatId, Arg.Any<RemoveLinkRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException("Not found", null, HttpStatusCode.NotFound));
 
@@ -72,11 +64,7 @@ public class UntrackUrlHandlerTests
     public async Task HandleAsync_ServerError_ShouldHandleExceptionAndNotifyUser()
     {
         var url = "https://github.com/test/error-repo";
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = url,
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = url };
 
         _scrapperClientMock.RemoveLinkAsync(_chatId, Arg.Any<RemoveLinkRequest>(), Arg.Any<CancellationToken>()).ThrowsAsync(new Exception("Internal Server Error"));
 

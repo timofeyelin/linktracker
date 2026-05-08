@@ -30,12 +30,7 @@ public class TrackFiltersHandler(IScrapperClient scrapperClient, ILogger<TrackFi
 
         try
         {
-            var request = new AddLinkRequest
-            {
-                Link = data.Url,
-                Tags = data.Tags.ToArray(),
-                Filters = filters.ToArray(),
-            };
+            var request = new AddLinkRequest { Link = data.Url, Tags = data.Tags.ToArray(), Filters = filters.ToArray() };
 
             await scrapperClient.AddLinkAsync(chatId, request, cancellationToken);
 

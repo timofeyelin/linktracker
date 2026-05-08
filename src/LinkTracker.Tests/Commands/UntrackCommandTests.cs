@@ -33,11 +33,7 @@ public class UntrackCommandTests
     [Fact]
     public async Task ExecuteAsync_NoUrlProvided_ShouldPromptForUrlAndSetState()
     {
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = "/untrack",
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = "/untrack" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 
@@ -50,11 +46,7 @@ public class UntrackCommandTests
     public async Task ExecuteAsync_UrlProvidedWithCommand_ShouldPassToHandler()
     {
         var url = "https://github.com/test/repo";
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = $"/untrack {url}",
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = $"/untrack {url}" };
 
         await _command.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 

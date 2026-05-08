@@ -105,18 +105,8 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         using (var adminClient = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress() }).Build())
         {
             await adminClient.CreateTopicsAsync([
-                new TopicSpecification
-                {
-                    Name = _topicName,
-                    NumPartitions = 1,
-                    ReplicationFactor = 1,
-                },
-                new TopicSpecification
-                {
-                    Name = _dlqTopicName,
-                    NumPartitions = 1,
-                    ReplicationFactor = 1,
-                },
+                new TopicSpecification { Name = _topicName, NumPartitions = 1, ReplicationFactor = 1 },
+                new TopicSpecification { Name = _dlqTopicName, NumPartitions = 1, ReplicationFactor = 1 }
             ]);
         }
 
@@ -141,12 +131,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         });
 
         _dlqConsumer = new ConsumerBuilder<string, string>(
-            new ConsumerConfig
-            {
-                BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(),
-                GroupId = $"dlq-test-group-{Guid.NewGuid()}",
-                AutoOffsetReset = AutoOffsetReset.Earliest,
-            }
+            new ConsumerConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(), GroupId = $"dlq-test-group-{Guid.NewGuid()}", AutoOffsetReset = AutoOffsetReset.Earliest }
         ).Build();
         DlqConsumer.Subscribe(_dlqTopicName);
     }
@@ -202,23 +187,11 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         var outboxRepo = scrapperScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
         var dbContext = scrapperScope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var testEvent = new LinkUpdate
-        {
-            Id = 1,
-            Url = "https://test.com",
-            Description = "Test update",
-            ChatIds = new[] { 1L },
-        };
+        var testEvent = new LinkUpdate { Id = 1, Url = "https://test.com", Description = "Test update", ChatIds = new[] { 1L } };
         var messageId = Guid.NewGuid();
 
         await outboxRepo.AddAsync(
-            new OutboxMessage
-            {
-                Id = messageId,
-                EventType = OutboxEventType.LinkUpdate,
-                Payload = JsonSerializer.Serialize(testEvent),
-                CreatedAt = DateTime.UtcNow,
-            }
+            new OutboxMessage { Id = messageId, EventType = OutboxEventType.LinkUpdate, Payload = JsonSerializer.Serialize(testEvent), CreatedAt = DateTime.UtcNow }
         );
         await dbContext.SaveChangesAsync();
 
@@ -241,13 +214,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         var messageId = Guid.NewGuid();
         var tx = await dbContext.Database.BeginTransactionAsync();
         await outboxRepo.AddAsync(
-            new OutboxMessage
-            {
-                Id = messageId,
-                EventType = OutboxEventType.LinkUpdate,
-                Payload = "{\"Id\":2,\"Url\":\"tx-fail\",\"Description\":\"Test\",\"ChatIds\":[2]}",
-                CreatedAt = DateTime.UtcNow,
-            }
+            new OutboxMessage { Id = messageId, EventType = OutboxEventType.LinkUpdate, Payload = "{\"Id\":2,\"Url\":\"tx-fail\",\"Description\":\"Test\",\"ChatIds\":[2]}", CreatedAt = DateTime.UtcNow }
         );
         await dbContext.SaveChangesAsync();
         await tx.RollbackAsync();
@@ -268,13 +235,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         using var scrapperScope = ScrapperFactory.Services.CreateScope();
         var messageSender = scrapperScope.ServiceProvider.GetRequiredService<IMessageSender>();
 
-        var update = new LinkUpdate
-        {
-            Id = 3L,
-            Url = "idempotent",
-            Description = "duplicate msg",
-            ChatIds = [3L],
-        };
+        var update = new LinkUpdate { Id = 3L, Url = "idempotent", Description = "duplicate msg", ChatIds = [3L] };
 
         var eventId = Guid.NewGuid();
         await messageSender.SendAsync(update, eventId);
@@ -311,22 +272,10 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         using var scrapperScope = ScrapperFactory.Services.CreateScope();
         var messageSender = scrapperScope.ServiceProvider.GetRequiredService<IMessageSender>();
 
-        var invalidUpdate = new LinkUpdate
-        {
-            Id = 4L,
-            Url = "",
-            Description = "Validation Failed",
-            ChatIds = [4L],
-        };
+        var invalidUpdate = new LinkUpdate { Id = 4L, Url = "", Description = "Validation Failed", ChatIds = [4L] };
         await messageSender.SendAsync(invalidUpdate, Guid.NewGuid());
 
-        var validUpdate = new LinkUpdate
-        {
-            Id = 5L,
-            Url = "business",
-            Description = "Business Fail",
-            ChatIds = [5L],
-        };
+        var validUpdate = new LinkUpdate { Id = 5L, Url = "business", Description = "Business Fail", ChatIds = [5L] };
         await messageSender.SendAsync(validUpdate, Guid.NewGuid());
 
         var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));

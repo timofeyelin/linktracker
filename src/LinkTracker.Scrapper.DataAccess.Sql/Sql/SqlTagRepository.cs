@@ -11,23 +11,18 @@ public class SqlTagRepository(NpgsqlDataSource dataSource, ILogger<SqlTagReposit
     public async Task<List<string>> GetAllByChatIdAsync(long chatId, int limit, int offset, CancellationToken cancellationToken)
     {
         const string sql = """
-            SELECT name 
-            FROM tags 
-            WHERE chat_id = @ChatId
-            ORDER BY id
-            LIMIT @Limit OFFSET @Offset;
-            """;
+                           SELECT name 
+                           FROM tags 
+                           WHERE chat_id = @ChatId
+                           ORDER BY id
+                           LIMIT @Limit OFFSET @Offset;
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var tags = await connection.QueryAsync<string>(
             new CommandDefinition(
                 sql,
-                new
-                {
-                    ChatId = chatId,
-                    Limit = limit,
-                    Offset = offset,
-                },
+                new { ChatId = chatId, Limit = limit, Offset = offset },
                 cancellationToken: cancellationToken
             )
         );
@@ -38,9 +33,9 @@ public class SqlTagRepository(NpgsqlDataSource dataSource, ILogger<SqlTagReposit
     public async Task AddAsync(long chatId, string tagName, CancellationToken cancellationToken)
     {
         const string sql = """
-            INSERT INTO tags (chat_id, name)
-            VALUES (@ChatId, @Name);
-            """;
+                           INSERT INTO tags (chat_id, name)
+                           VALUES (@ChatId, @Name);
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -58,9 +53,9 @@ public class SqlTagRepository(NpgsqlDataSource dataSource, ILogger<SqlTagReposit
     public async Task RemoveAsync(long chatId, string tagName, CancellationToken cancellationToken)
     {
         const string sql = """
-            DELETE FROM tags 
-            WHERE chat_id = @ChatId AND lower(name) = lower(@Name);
-            """;
+                           DELETE FROM tags 
+                           WHERE chat_id = @ChatId AND lower(name) = lower(@Name);
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
         var rowsAffected = await connection.ExecuteAsync(new CommandDefinition(sql, new { ChatId = chatId, Name = tagName }, cancellationToken: cancellationToken));
@@ -75,10 +70,10 @@ public class SqlTagRepository(NpgsqlDataSource dataSource, ILogger<SqlTagReposit
     public async Task UpdateAsync(long chatId, string oldName, string newName, CancellationToken cancellationToken)
     {
         const string sql = """
-            UPDATE tags 
-            SET name = @NewName
-            WHERE chat_id = @ChatId AND lower(name) = lower(@OldName);
-            """;
+                           UPDATE tags 
+                           SET name = @NewName
+                           WHERE chat_id = @ChatId AND lower(name) = lower(@OldName);
+                           """;
 
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
@@ -88,12 +83,7 @@ public class SqlTagRepository(NpgsqlDataSource dataSource, ILogger<SqlTagReposit
             rowsAffected = await connection.ExecuteAsync(
                 new CommandDefinition(
                     sql,
-                    new
-                    {
-                        ChatId = chatId,
-                        OldName = oldName,
-                        NewName = newName,
-                    },
+                    new { ChatId = chatId, OldName = oldName, NewName = newName },
                     cancellationToken: cancellationToken
                 )
             );

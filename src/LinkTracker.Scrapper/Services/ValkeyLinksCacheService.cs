@@ -120,12 +120,7 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
         if (_options.ClientSideCachingEnabled)
         {
             client.UseClientSideCaching(
-                new ClientSideCachingOptions
-                {
-                    Capacity = Math.Max(1, _options.ClientSideCachingCapacity),
-                    KeyFilter = key => long.TryParse(key, out _),
-                    CheckExpired = (_, lastAccessedAt) => DateTime.Now.Subtract(lastAccessedAt) > _options.Ttl,
-                }
+                new ClientSideCachingOptions { Capacity = Math.Max(1, _options.ClientSideCachingCapacity), KeyFilter = key => long.TryParse(key, out _), CheckExpired = (_, lastAccessedAt) => DateTime.Now.Subtract(lastAccessedAt) > _options.Ttl }
             );
         }
 

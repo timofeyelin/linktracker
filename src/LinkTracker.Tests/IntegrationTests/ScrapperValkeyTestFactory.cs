@@ -162,17 +162,17 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
             {
                 throw new InvalidOperationException(
                     $"""
-                    Не удалось получить статистику команд Valkey на порту {port}.
+                     Не удалось получить статистику команд Valkey на порту {port}.
 
-                    ExitCode:
-                    {result.ExitCode}
+                     ExitCode:
+                     {result.ExitCode}
 
-                    Stdout:
-                    {result.Stdout}
+                     Stdout:
+                     {result.Stdout}
 
-                    Stderr:
-                    {result.Stderr}
-                    """
+                     Stderr:
+                     {result.Stderr}
+                     """
                 );
             }
 
@@ -289,14 +289,14 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         throw new TimeoutException(
             $"""
-            Valkey Cluster не перешел в cluster_state:ok.
+             Valkey Cluster не перешел в cluster_state:ok.
 
-            Last cluster info:
-            {lastInfo}
+             Last cluster info:
+             {lastInfo}
 
-            Last cluster nodes:
-            {lastNodes}
-            """
+             Last cluster nodes:
+             {lastNodes}
+             """
         );
     }
 
@@ -342,11 +342,11 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         throw new TimeoutException(
             $"""
-            Valkey-нода на порту {port} не стартовала.
+             Valkey-нода на порту {port} не стартовала.
 
-            Last output:
-            {lastOutput}
-            """
+             Last output:
+             {lastOutput}
+             """
         );
     }
 
@@ -358,20 +358,20 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
         {
             throw new InvalidOperationException(
                 $"""
-                {errorMessage}
+                 {errorMessage}
 
-                Command:
-                {command}
+                 Command:
+                 {command}
 
-                ExitCode:
-                {result.ExitCode}
+                 ExitCode:
+                 {result.ExitCode}
 
-                Stdout:
-                {result.Stdout}
+                 Stdout:
+                 {result.Stdout}
 
-                Stderr:
-                {result.Stderr}
-                """
+                 Stderr:
+                 {result.Stderr}
+                 """
             );
         }
     }

@@ -12,7 +12,14 @@ public sealed class OutgoingHttpRetryOptions
 {
     public int MaxRetryAttempts { get; init; } = 3;
     public TimeSpan Delay { get; init; } = TimeSpan.FromMilliseconds(500);
-    public int[] RetryableStatusCodes { get; init; } = [408, 429, 500, 502, 503, 504];
+    public HttpRetryBackoffType BackoffType { get; init; } = HttpRetryBackoffType.Constant;
+    public int[] RetryableStatusCodes { get; init; } = [];
+}
+
+public enum HttpRetryBackoffType
+{
+    Constant,
+    Exponential
 }
 
 public sealed class OutgoingHttpCircuitBreakerOptions

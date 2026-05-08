@@ -5,7 +5,7 @@ using Polly.Timeout;
 
 namespace LinkTracker.Scrapper.Services;
 
-public class FallbackMessageSender(BotUpdateSender httpSender, KafkaMessageSender kafkaSender, ILogger<FallbackMessageSender> logger) : IMessageSender
+public class FallbackMessageSender(IHttpNotificationSender httpSender, IKafkaNotificationSender kafkaSender, ILogger<FallbackMessageSender> logger) : IMessageSender
 {
     public async Task SendAsync(LinkUpdate update, Guid eventId, CancellationToken cancellationToken = default)
     {

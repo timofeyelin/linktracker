@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.RateLimiting;
 using Confluent.SchemaRegistry;
 using Dapper;
 using LinkTracker.Scrapper.Clients;
@@ -13,7 +14,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Quartz;
-using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,9 +25,10 @@ builder.Services.AddOptions<ScrapperOptions>().Bind(builder.Configuration).Valid
 builder
     .Services.AddOptions<OutgoingHttpResilienceOptions>()
     .Bind(builder.Configuration.GetSection("HttpResilience"))
+    .Validate(options => Enum.IsDefined(options.Retry.BackoffType), "HttpResilience:Retry:BackoffType должен быть Constant или Exponential")
     .Validate(options => options.TotalRequestTimeout > TimeSpan.Zero, "HttpResilience:TotalRequestTimeout должен быть больше 0")
     .Validate(options => options.AttemptTimeout > TimeSpan.Zero, "HttpResilience:AttemptTimeout должен быть больше 0")
-    .Validate(options => options.Retry.MaxRetryAttempts >= 0, "HttpResilience:Retry:MaxRetryAttempts должен быть больше или равен 0")
+    .Validate(options => options.Retry.MaxRetryAttempts > 0, "HttpResilience:Retry:MaxRetryAttempts должен быть больше 0")
     .Validate(options => options.Retry.Delay > TimeSpan.Zero, "HttpResilience:Retry:Delay должен быть больше 0")
     .Validate(options => options.Retry.RetryableStatusCodes.Length > 0, "HttpResilience:Retry:RetryableStatusCodes не должен быть пустым")
     .Validate(options => options.CircuitBreaker.FailureRateThreshold is > 0 and <= 100, "HttpResilience:CircuitBreaker:FailureRateThreshold должен быть от 1 до 100")
@@ -62,13 +63,7 @@ builder.Services.AddRateLimiter(options =>
 
         return RateLimitPartition.GetFixedWindowLimiter(
             remoteIp,
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = rateLimitingOptions.PermitLimit,
-                Window = rateLimitingOptions.Window,
-                QueueLimit = rateLimitingOptions.QueueLimit,
-                AutoReplenishment = true,
-            }
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = rateLimitingOptions.PermitLimit, Window = rateLimitingOptions.Window, QueueLimit = rateLimitingOptions.QueueLimit, AutoReplenishment = true }
         );
     });
 });
@@ -86,8 +81,7 @@ switch (scrapperOptions.AccessType)
         builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
         break;
     case DataAccessType.ORM:
-        builder.Services.AddDbContext<AppDbContext>(
-            (sp, options) =>
+        builder.Services.AddDbContext<AppDbContext>((sp, options) =>
             {
                 var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
                 options.UseNpgsql(dataSource).UseSnakeCaseNamingConvention();
@@ -104,23 +98,21 @@ switch (scrapperOptions.AccessType)
 }
 
 builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
-if (scrapperOptions.NotificationType == NotificationTransport.Kafka)
+switch (scrapperOptions.NotificationType)
 {
-    builder.Services.AddSingleton<IMessageSender, KafkaMessageSender>();
-}
-else if (scrapperOptions.NotificationType == NotificationTransport.HTTP)
-{
-    builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
-}
-else if (scrapperOptions.NotificationType == NotificationTransport.Fallback)
-{
-    builder.Services.AddScoped<BotUpdateSender>();
-    builder.Services.AddSingleton<KafkaMessageSender>();
-    builder.Services.AddScoped<IMessageSender, FallbackMessageSender>();
-}
-else
-{
-    throw new InvalidOperationException("Неизвестный тип транспорта уведомлений. Укажите 'Kafka', 'HTTP' или 'Fallback' в конфигурации.");
+    case NotificationTransport.Kafka:
+        builder.Services.AddSingleton<IMessageSender, KafkaMessageSender>();
+        break;
+    case NotificationTransport.HTTP:
+        builder.Services.AddScoped<IMessageSender, BotUpdateSender>();
+        break;
+    case NotificationTransport.Fallback:
+        builder.Services.AddScoped<IHttpNotificationSender, BotUpdateSender>();
+        builder.Services.AddSingleton<IKafkaNotificationSender, KafkaMessageSender>();
+        builder.Services.AddScoped<IMessageSender, FallbackMessageSender>();
+        break;
+    default:
+        throw new InvalidOperationException("Неизвестный тип транспорта уведомлений. Укажите 'Kafka', 'HTTP' или 'Fallback' в конфигурации.");
 }
 
 builder.Services.Configure<GithubOptions>(builder.Configuration.GetSection("GithubOptions"));
@@ -144,8 +136,7 @@ builder.Services.AddQuartz(q =>
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder
-    .Services.AddHttpClient<IGithubClient, GithubClient>(
-        (sp, client) =>
+    .Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
         {
             var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
 
@@ -166,8 +157,7 @@ builder
     .AddConfiguredStandardResilienceHandler(httpResilienceOptions);
 
 builder
-    .Services.AddHttpClient<IBotClient, BotClient>(
-        (sp, client) =>
+    .Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
         {
             var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
 
@@ -184,8 +174,7 @@ builder
 builder.Services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
 builder.Services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
 builder
-    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>(
-        (sp, client) =>
+    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
         {
             var soOptions = sp.GetRequiredService<IOptions<StackOverflowOptions>>().Value;
 
@@ -228,6 +217,7 @@ app.Run();
 
 namespace LinkTracker.Scrapper
 {
-    public class ScrapperApiMarker { }
-    
+    public class ScrapperApiMarker
+    {
+    }
 }

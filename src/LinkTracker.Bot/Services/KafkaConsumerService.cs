@@ -24,13 +24,7 @@ public class KafkaConsumerService(IServiceProvider serviceProvider, IOptions<Kaf
         var producerConfig = new ProducerConfig { BootstrapServers = _options.BootstrapServers };
         using var dlqProducer = new ProducerBuilder<string, string>(producerConfig).Build();
 
-        var config = new ConsumerConfig
-        {
-            BootstrapServers = _options.BootstrapServers,
-            GroupId = _options.GroupId,
-            AutoOffsetReset = AutoOffsetReset.Earliest,
-            EnableAutoCommit = false,
-        };
+        var config = new ConsumerConfig { BootstrapServers = _options.BootstrapServers, GroupId = _options.GroupId, AutoOffsetReset = AutoOffsetReset.Earliest, EnableAutoCommit = false };
 
         var avroDeserializerConfig = new AvroDeserializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
 
@@ -85,13 +79,7 @@ public class KafkaConsumerService(IServiceProvider serviceProvider, IOptions<Kaf
                     }
                     else
                     {
-                        update = new LinkUpdate
-                        {
-                            Id = avroData.id,
-                            Url = avroData.url,
-                            Description = avroData.description,
-                            ChatIds = avroData.tgChatIds?.ToArray() ?? [],
-                        };
+                        update = new LinkUpdate { Id = avroData.id, Url = avroData.url, Description = avroData.description, ChatIds = avroData.tgChatIds?.ToArray() ?? [] };
                     }
 
                     if (validationFailed)
@@ -188,12 +176,7 @@ public class KafkaConsumerService(IServiceProvider serviceProvider, IOptions<Kaf
         var headers = originalHeaders ?? new Headers();
         headers.Add("x-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
 
-        var message = new Message<string, string>
-        {
-            Key = key,
-            Value = payload,
-            Headers = headers,
-        };
+        var message = new Message<string, string> { Key = key, Value = payload, Headers = headers };
 
         await dlqProducer.ProduceAsync(_options.DlqTopicName, message);
         logger.LogInformation("Сообщение успешно перемещено в DLQ топик: {DlqTopic}", _options.DlqTopicName);

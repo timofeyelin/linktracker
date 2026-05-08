@@ -25,14 +25,7 @@ public class BotCommandsTests
 
         var handler = new UpdateHandler(emptyCommandsList, emptyHandlersList, loggerSub, stateManagerSub);
 
-        var update = new Update
-        {
-            Message = new Message
-            {
-                Chat = new Chat { Id = 12345 },
-                Text = "/unknown",
-            },
-        };
+        var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/unknown" } };
 
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
 
@@ -57,14 +50,7 @@ public class BotCommandsTests
 
         var handler = new UpdateHandler(new[] { knownCommandMock }, emptyHandlersList, loggerSub, stateManagerSub);
 
-        var update = new Update
-        {
-            Message = new Message
-            {
-                Chat = new Chat { Id = 12345 },
-                Text = "/start",
-            },
-        };
+        var update = new Update { Message = new Message { Chat = new Chat { Id = 12345 }, Text = "/start" } };
 
         await handler.HandleUpdateAsync(botClientSub, update, CancellationToken.None);
 

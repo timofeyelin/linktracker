@@ -161,7 +161,7 @@ public class LinkService(ILinkRepository linkRepository, ITgChatRepository chatR
 
             "stackoverflow.com" => segments.Length >= 2 && segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) && long.TryParse(segments[1], out _),
 
-            _ => false,
+            _ => false
         };
     }
 }

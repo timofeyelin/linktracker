@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Confluent.SchemaRegistry;
 using LinkTracker.Bot.Abstractions;
 using LinkTracker.Bot.Clients;
@@ -7,7 +8,6 @@ using LinkTracker.Bot.Extensions;
 using LinkTracker.Bot.Options;
 using LinkTracker.Bot.Services;
 using Microsoft.Extensions.Options;
-using System.Threading.RateLimiting;
 using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,9 +16,10 @@ builder.Services.AddOptions<BotApplicationOptions>().Bind(builder.Configuration)
 builder
     .Services.AddOptions<OutgoingHttpResilienceOptions>()
     .Bind(builder.Configuration.GetSection("HttpResilience"))
+    .Validate(options => Enum.IsDefined(options.Retry.BackoffType), "HttpResilience:Retry:BackoffType должен быть Constant или Exponential")
     .Validate(options => options.TotalRequestTimeout > TimeSpan.Zero, "HttpResilience:TotalRequestTimeout должен быть больше 0")
     .Validate(options => options.AttemptTimeout > TimeSpan.Zero, "HttpResilience:AttemptTimeout должен быть больше 0")
-    .Validate(options => options.Retry.MaxRetryAttempts >= 0, "HttpResilience:Retry:MaxRetryAttempts должен быть больше или равен 0")
+    .Validate(options => options.Retry.MaxRetryAttempts > 0, "HttpResilience:Retry:MaxRetryAttempts должен быть больше 0")
     .Validate(options => options.Retry.Delay > TimeSpan.Zero, "HttpResilience:Retry:Delay должен быть больше 0")
     .Validate(options => options.Retry.RetryableStatusCodes.Length > 0, "HttpResilience:Retry:RetryableStatusCodes не должен быть пустым")
     .Validate(options => options.CircuitBreaker.FailureRateThreshold is > 0 and <= 100, "HttpResilience:CircuitBreaker:FailureRateThreshold должен быть от 1 до 100")
@@ -50,13 +51,7 @@ builder.Services.AddRateLimiter(options =>
 
         return RateLimitPartition.GetFixedWindowLimiter(
             remoteIp,
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = rateLimitingOptions.PermitLimit,
-                Window = rateLimitingOptions.Window,
-                QueueLimit = rateLimitingOptions.QueueLimit,
-                AutoReplenishment = true,
-            }
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = rateLimitingOptions.PermitLimit, Window = rateLimitingOptions.Window, QueueLimit = rateLimitingOptions.QueueLimit, AutoReplenishment = true }
         );
     });
 });
@@ -64,21 +59,21 @@ builder.Services.AddRateLimiter(options =>
 builder
     .Services.AddHttpClient("telegram_bot_client")
     .RemoveAllLoggers()
-    .AddTypedClient<ITelegramBotClient>(
-        (httpClient, sp) =>
+    .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
         {
             var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
 
             return string.IsNullOrWhiteSpace(botConfig.BotToken) ? throw new InvalidOperationException("Токен бота не найден!") : new TelegramBotClient(botConfig.BotToken, httpClient);
         }
     );
-builder.Services.AddHttpClient<IScrapperClient, ScrapperClient>(
-    (sp, client) =>
-    {
-        var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
-        client.BaseAddress = new Uri(opts.BaseAddress);
-    }
-).AddConfiguredStandardResilienceHandler(httpResilienceOptions);
+builder
+    .Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
+        {
+            var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
+            client.BaseAddress = new Uri(opts.BaseAddress);
+        }
+    )
+    .AddConfiguredStandardResilienceHandler(httpResilienceOptions);
 
 builder.Services.AddSingleton<NotificationQueue>();
 
@@ -121,5 +116,7 @@ app.Run();
 
 namespace LinkTracker.Bot
 {
-    public class BotApiMarker { }
+    public class BotApiMarker
+    {
+    }
 }

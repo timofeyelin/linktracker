@@ -35,11 +35,7 @@ public class TrackFiltersHandlerTests
 
         _stateManagerMock.GetState<TrackStateData>(_chatId).Returns((UserState.WaitingForTrackFilters, mockStateData));
 
-        var message = new Message
-        {
-            Chat = new Chat { Id = _chatId },
-            Text = "pulls",
-        };
+        var message = new Message { Chat = new Chat { Id = _chatId }, Text = "pulls" };
 
         await _handler.HandleAsync(_botClientMock, message, CancellationToken.None);
 

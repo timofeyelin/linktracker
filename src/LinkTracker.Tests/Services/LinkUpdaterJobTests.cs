@@ -61,20 +61,8 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenNewIssueFound_ShouldSendUpdateOnlyToTrackedUsers()
     {
-        var link1 = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://github.com/user/repo1",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
-        var link2 = new LinkForUpdate
-        {
-            Id = 2,
-            Url = "https://github.com/user/repo2",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 222 }],
-        };
+        var link1 = new LinkForUpdate { Id = 1, Url = "https://github.com/user/repo1", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
+        var link2 = new LinkForUpdate { Id = 2, Url = "https://github.com/user/repo2", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 222 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link1, link2]);
 
@@ -87,8 +75,8 @@ public class LinkUpdaterJobTests
                     User = new GithubUser { Login = "author1" },
                     CreatedAt = DateTimeOffset.UtcNow,
                     Body = "Some issue body",
-                    HtmlUrl = "https://github.com/user/repo1/issues/1",
-                },
+                    HtmlUrl = "https://github.com/user/repo1/issues/1"
+                }
             ]);
 
         _githubClientMock.GetIssuesAsync("https://github.com/user/repo2", null, Arg.Any<CancellationToken>()).Returns([]);
@@ -103,13 +91,7 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenNewPullRequestFound_ShouldSendUpdateWithPREventType()
     {
-        var link = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://github.com/user/repo1",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
+        var link = new LinkForUpdate { Id = 1, Url = "https://github.com/user/repo1", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link]);
 
@@ -123,8 +105,8 @@ public class LinkUpdaterJobTests
                     CreatedAt = DateTimeOffset.UtcNow,
                     Body = "PR description",
                     HtmlUrl = "https://github.com/user/repo1/pull/1",
-                    PullRequest = new object(),
-                },
+                    PullRequest = new object()
+                }
             ]);
 
         await _job.Execute(_contextMock);
@@ -135,13 +117,7 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenSameLinkTrackedBySeveralChats_ShouldNotifyAllChats()
     {
-        var link = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://github.com/user/repo1",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }, new SubscriptionJsonDto { ChatId = 222 }],
-        };
+        var link = new LinkForUpdate { Id = 1, Url = "https://github.com/user/repo1", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }, new SubscriptionJsonDto { ChatId = 222 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link]);
 
@@ -154,8 +130,8 @@ public class LinkUpdaterJobTests
                     User = new GithubUser { Login = "author" },
                     CreatedAt = DateTimeOffset.UtcNow,
                     Body = "Issue body",
-                    HtmlUrl = "https://github.com/user/repo1/issues/1",
-                },
+                    HtmlUrl = "https://github.com/user/repo1/issues/1"
+                }
             ]);
 
         await _job.Execute(_contextMock);
@@ -168,20 +144,8 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenApiClientThrowsException_ShouldNotCrashAndContinueProcessing()
     {
-        var badLink = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://github.com/bad/repo",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
-        var goodLink = new LinkForUpdate
-        {
-            Id = 2,
-            Url = "https://github.com/good/repo",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 222 }],
-        };
+        var badLink = new LinkForUpdate { Id = 1, Url = "https://github.com/bad/repo", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
+        var goodLink = new LinkForUpdate { Id = 2, Url = "https://github.com/good/repo", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 222 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([badLink, goodLink]);
 
@@ -196,8 +160,8 @@ public class LinkUpdaterJobTests
                     User = new GithubUser { Login = "user1" },
                     CreatedAt = DateTimeOffset.UtcNow,
                     Body = "Good issue",
-                    HtmlUrl = "https://github.com/good/repo/issues/1",
-                },
+                    HtmlUrl = "https://github.com/good/repo/issues/1"
+                }
             ]);
 
         var exception = await Record.ExceptionAsync(() => _job.Execute(_contextMock));
@@ -210,13 +174,7 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenNewStackOverflowAnswerFound_ShouldSendUpdate()
     {
-        var link = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://stackoverflow.com/questions/12345",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
+        var link = new LinkForUpdate { Id = 1, Url = "https://stackoverflow.com/questions/12345", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link]);
 
@@ -224,12 +182,7 @@ public class LinkUpdaterJobTests
         _stackOverflowClientMock
             .GetAnswersAsync("https://stackoverflow.com/questions/12345", null, Arg.Any<CancellationToken>())
             .Returns([
-                new StackOverflowAnswer
-                {
-                    Owner = new StackOverflowOwner { DisplayName = "AnswerAuthor" },
-                    CreationDate = now.ToUnixTimeSeconds(),
-                    BodyMarkdown = "This is the answer",
-                },
+                new StackOverflowAnswer { Owner = new StackOverflowOwner { DisplayName = "AnswerAuthor" }, CreationDate = now.ToUnixTimeSeconds(), BodyMarkdown = "This is the answer" }
             ]);
 
         _stackOverflowClientMock
@@ -239,13 +192,8 @@ public class LinkUpdaterJobTests
                 {
                     Items =
                     [
-                        new StackOverflowQuestion
-                        {
-                            Title = "How to test ef?",
-                            QuestionId = 12345,
-                            LastActivityDate = now.ToUnixTimeSeconds(),
-                        },
-                    ],
+                        new StackOverflowQuestion { Title = "How to test ef?", QuestionId = 12345, LastActivityDate = now.ToUnixTimeSeconds() }
+                    ]
                 }
             );
 
@@ -257,13 +205,7 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenBodyExceeds200Chars_ShouldTruncatePreview()
     {
-        var link = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://github.com/user/repo",
-            LastUpdatedAt = DateTimeOffset.MinValue,
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
+        var link = new LinkForUpdate { Id = 1, Url = "https://github.com/user/repo", LastUpdatedAt = DateTimeOffset.MinValue, Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
         var longBody = new string('a', 300);
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link]);
@@ -277,8 +219,8 @@ public class LinkUpdaterJobTests
                     User = new GithubUser { Login = "author" },
                     CreatedAt = DateTimeOffset.UtcNow,
                     Body = longBody,
-                    HtmlUrl = "https://github.com/user/repo/issues/1",
-                },
+                    HtmlUrl = "https://github.com/user/repo/issues/1"
+                }
             ]);
 
         await _job.Execute(_contextMock);
@@ -289,13 +231,7 @@ public class LinkUpdaterJobTests
     [Fact]
     public async Task Execute_WhenOldIssueNotSinceLastCheck_ShouldNotSendUpdate()
     {
-        var link = new LinkForUpdate
-        {
-            Id = 1,
-            Url = "https://github.com/user/repo",
-            LastUpdatedAt = DateTimeOffset.UtcNow.AddHours(-1),
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
+        var link = new LinkForUpdate { Id = 1, Url = "https://github.com/user/repo", LastUpdatedAt = DateTimeOffset.UtcNow.AddHours(-1), Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link]);
 
@@ -308,8 +244,8 @@ public class LinkUpdaterJobTests
                     User = new GithubUser { Login = "author" },
                     CreatedAt = DateTimeOffset.UtcNow.AddHours(-2),
                     Body = "Old issue",
-                    HtmlUrl = "https://github.com/user/repo/issues/1",
-                },
+                    HtmlUrl = "https://github.com/user/repo/issues/1"
+                }
             ]);
 
         await _job.Execute(_contextMock);
@@ -321,23 +257,11 @@ public class LinkUpdaterJobTests
     public async Task Execute_WhenNewStackOverflowCommentFound_ShouldSendUpdate()
     {
         var fakeUrl = "https://stackoverflow.com/questions/12345/sample-question";
-        var link = new LinkForUpdate
-        {
-            Id = 1,
-            Url = fakeUrl,
-            LastUpdatedAt = DateTimeOffset.UtcNow.AddHours(-2),
-            Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }],
-        };
+        var link = new LinkForUpdate { Id = 1, Url = fakeUrl, LastUpdatedAt = DateTimeOffset.UtcNow.AddHours(-2), Subscriptions = [new SubscriptionJsonDto { ChatId = 111 }] };
 
         _linkServiceMock.GetLinksForUpdateAsync(Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns([link]);
 
-        var newComment = new StackOverflowComment
-        {
-            CommentId = 777,
-            CreationDate = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeSeconds(),
-            BodyMarkdown = "Это новый тестовый комментарий к вопросу.",
-            Owner = new StackOverflowOwner { DisplayName = "AwesomeUser" },
-        };
+        var newComment = new StackOverflowComment { CommentId = 777, CreationDate = DateTimeOffset.UtcNow.AddHours(-1).ToUnixTimeSeconds(), BodyMarkdown = "Это новый тестовый комментарий к вопросу.", Owner = new StackOverflowOwner { DisplayName = "AwesomeUser" } };
 
         _stackOverflowClientMock.GetQuestionCommentsAsync(fakeUrl, Arg.Any<DateTimeOffset?>(), Arg.Any<CancellationToken>()).Returns([newComment]);
 

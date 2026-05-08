@@ -3,7 +3,7 @@ using LinkTracker.Scrapper.Core.DTO;
 
 namespace LinkTracker.Scrapper.Services;
 
-public class BotUpdateSender(IBotClient botClient, ILogger<BotUpdateSender> logger) : IMessageSender
+public class BotUpdateSender(IBotClient botClient, ILogger<BotUpdateSender> logger) : IHttpNotificationSender
 {
     public async Task SendAsync(LinkUpdate update, Guid eventId, CancellationToken cancellationToken = default)
     {

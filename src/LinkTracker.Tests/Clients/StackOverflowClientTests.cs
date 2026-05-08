@@ -36,17 +36,17 @@ public class StackOverflowClientTests : IDisposable
         var expectedUnixTime = since.ToUnixTimeSeconds();
 
         var jsonResponse = """
-            {
-                "items": [
-                    {
-                        "answer_id": 987654,
-                        "creation_date": 1672531200,
-                        "body_markdown": "Test answer body",
-                        "owner": { "display_name": "TimTim" }
-                    }
-                ]
-            }
-            """;
+                           {
+                               "items": [
+                                   {
+                                       "answer_id": 987654,
+                                       "creation_date": 1672531200,
+                                       "body_markdown": "Test answer body",
+                                       "owner": { "display_name": "TimTim" }
+                                   }
+                               ]
+                           }
+                           """;
 
         _server
             .Given(Request.Create().WithPath($"/2.3/questions/{questionId}/answers").UsingGet().WithParam("site", "stackoverflow").WithParam("filter", "withbody").WithParam("fromdate", expectedUnixTime.ToString()))

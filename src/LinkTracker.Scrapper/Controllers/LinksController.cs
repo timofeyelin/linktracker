@@ -26,15 +26,9 @@ public class LinksController(ILinkService linkService, ILinksCacheService linksC
                 return new ListLinksResponse
                 {
                     Links = links
-                        .Select(link => new LinkResponse
-                        {
-                            Id = link.Id,
-                            Url = link.Url,
-                            Tags = link.Tags,
-                            Filters = link.Filters,
-                        })
+                        .Select(link => new LinkResponse { Id = link.Id, Url = link.Url, Tags = link.Tags, Filters = link.Filters })
                         .ToList(),
-                    Size = links.Count,
+                    Size = links.Count
                 };
             },
             ct
@@ -54,13 +48,7 @@ public class LinksController(ILinkService linkService, ILinksCacheService linksC
 
         await linksCacheService.InvalidateAsync(chatId, ct);
 
-        var response = new LinkResponse
-        {
-            Id = addedLink!.Id,
-            Url = addedLink.Url,
-            Tags = addedLink.Tags,
-            Filters = addedLink.Filters,
-        };
+        var response = new LinkResponse { Id = addedLink!.Id, Url = addedLink.Url, Tags = addedLink.Tags, Filters = addedLink.Filters };
 
         logger.LogInformation("Ссылка {Url} успешно добавлена для чата {ChatId}. Присвоен ID: {LinkId}", addedLink.Url, chatId, addedLink.Id);
 
@@ -76,13 +64,7 @@ public class LinksController(ILinkService linkService, ILinksCacheService linksC
 
         await linksCacheService.InvalidateAsync(chatId, ct);
 
-        var response = new LinkResponse
-        {
-            Id = removedLink!.Id,
-            Url = removedLink.Url,
-            Tags = removedLink.Tags,
-            Filters = removedLink.Filters,
-        };
+        var response = new LinkResponse { Id = removedLink!.Id, Url = removedLink.Url, Tags = removedLink.Tags, Filters = removedLink.Filters };
 
         logger.LogInformation("Ссылка {Url} успешно удалена для чата {ChatId}", removedLink.Url, chatId);
 

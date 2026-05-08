@@ -1,31 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>52146600-ef51-402e-aa7f-444800c03380</UserSecretsId>
-  </PropertyGroup>
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <UserSecretsId>52146600-ef51-402e-aa7f-444800c03380</UserSecretsId>
+    </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Confluent.Kafka" Version="2.14.0" />
-    <PackageReference Include="Confluent.SchemaRegistry" Version="2.14.0" />
-    <PackageReference Include="Confluent.SchemaRegistry.Serdes.Avro" Version="2.14.0" />
-    <PackageReference Include="Dapper" Version="2.1.72" />
-    <PackageReference Include="EFCore.NamingConventions" Version="9.0.0" />
-    <PackageReference Include="FreeRedis" Version="1.5.5" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.10" />
-    <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="9.10.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.14" />
-    <PackageReference Include="Npgsql" Version="10.0.2" />
-    <PackageReference Include="Npgsql.DependencyInjection" Version="9.0.5" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
-    <PackageReference Include="Quartz" Version="3.16.1" />
-    <PackageReference Include="Quartz.Extensions.Hosting" Version="3.16.1" />
-  </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="Confluent.Kafka" Version="2.14.0"/>
+        <PackageReference Include="Confluent.SchemaRegistry" Version="2.14.0"/>
+        <PackageReference Include="Confluent.SchemaRegistry.Serdes.Avro" Version="2.14.0"/>
+        <PackageReference Include="Dapper" Version="2.1.72"/>
+        <PackageReference Include="EFCore.NamingConventions" Version="9.0.0"/>
+        <PackageReference Include="FreeRedis" Version="1.5.5"/>
+        <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.10"/>
+        <PackageReference Include="Microsoft.Extensions.Http.Resilience" Version="9.10.0"/>
+        <PackageReference Include="Microsoft.EntityFrameworkCore" Version="9.0.14"/>
+        <PackageReference Include="Npgsql" Version="10.0.2"/>
+        <PackageReference Include="Npgsql.DependencyInjection" Version="9.0.5"/>
+        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4"/>
+        <PackageReference Include="Quartz" Version="3.16.1"/>
+        <PackageReference Include="Quartz.Extensions.Hosting" Version="3.16.1"/>
+    </ItemGroup>
 
-  <ItemGroup>
-    <ProjectReference Include="..\LinkTracker.Scrapper.Core\LinkTracker.Scrapper.Core.csproj" />
-    <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Orm\LinkTracker.Scrapper.DataAccess.Orm.csproj" />
-    <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Sql\LinkTracker.Scrapper.DataAccess.Sql.csproj" />
-  </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\LinkTracker.Scrapper.Core\LinkTracker.Scrapper.Core.csproj"/>
+        <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Orm\LinkTracker.Scrapper.DataAccess.Orm.csproj"/>
+        <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Sql\LinkTracker.Scrapper.DataAccess.Sql.csproj"/>
+    </ItemGroup>
 </Project>

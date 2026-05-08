@@ -37,12 +37,7 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
             logger.LogDebug("Новый ответ в StackOverflow от {Author} к вопросу: {Title}", answer.Owner?.DisplayName, questionTitle);
 
             updates.Add(
-                new LinkUpdate
-                {
-                    Id = link.Id,
-                    Url = link.Url,
-                    Description = description,
-                }
+                new LinkUpdate { Id = link.Id, Url = link.Url, Description = description }
             );
         }
 
@@ -61,12 +56,7 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
             logger.LogDebug("Новый комментарий в StackOverflow от {Author} к вопросу: {Title}", comment.Owner?.DisplayName, questionTitle);
 
             updates.Add(
-                new LinkUpdate
-                {
-                    Id = link.Id,
-                    Url = link.Url,
-                    Description = description,
-                }
+                new LinkUpdate { Id = link.Id, Url = link.Url, Description = description }
             );
         }
 
@@ -84,12 +74,7 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
 
                 var preview = TextFormatter.Truncate(comment.BodyMarkdown);
                 updates.Add(
-                    new LinkUpdate
-                    {
-                        Id = link.Id,
-                        Url = link.Url,
-                        Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {commentDate:f}\nПревью: {preview}",
-                    }
+                    new LinkUpdate { Id = link.Id, Url = link.Url, Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {commentDate:f}\nПревью: {preview}" }
                 );
             }
         }

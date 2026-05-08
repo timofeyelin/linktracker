@@ -5,18 +5,47 @@ using LinkTracker.Bot.Commands;
 using LinkTracker.Bot.Commands.Handlers;
 using LinkTracker.Bot.Options;
 using LinkTracker.Bot.Services;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using System.Threading.RateLimiting;
 using Telegram.Bot;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOptions<BotApplicationOptions>().Bind(builder.Configuration).ValidateOnStart();
+builder
+    .Services.AddOptions<IpRateLimitingOptions>()
+    .Bind(builder.Configuration.GetSection("RateLimiting"))
+    .Validate(options => options.PermitLimit > 0, "RateLimiting:PermitLimit должен быть больше 0")
+    .Validate(options => options.Window > TimeSpan.Zero, "RateLimiting:Window должен быть больше 0")
+    .Validate(options => options.QueueLimit >= 0, "RateLimiting:QueueLimit должен быть больше или равен 0")
+    .ValidateOnStart();
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
 builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
 var applicationOptions = builder.Configuration.Get<BotApplicationOptions>() ?? new BotApplicationOptions();
+var rateLimitingOptions = builder.Configuration.GetSection("RateLimiting").Get<IpRateLimitingOptions>() ?? new IpRateLimitingOptions();
 
 builder.Services.AddMemoryCache();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var remoteIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            remoteIp,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitingOptions.PermitLimit,
+                Window = rateLimitingOptions.Window,
+                QueueLimit = rateLimitingOptions.QueueLimit,
+                AutoReplenishment = true,
+            }
+        );
+    });
+});
 
 builder
     .Services.AddHttpClient("telegram_bot_client")
@@ -73,6 +102,7 @@ builder.Services.AddHostedService<NotificationSenderService>();
 builder.Services.AddControllers();
 var app = builder.Build();
 
+app.UseRateLimiter();
 app.MapControllers();
 app.Run();
 

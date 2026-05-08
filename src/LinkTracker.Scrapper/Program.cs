@@ -8,10 +8,12 @@ using LinkTracker.Scrapper.DataAccess.Sql.Sql;
 using LinkTracker.Scrapper.Filters;
 using LinkTracker.Scrapper.Options;
 using LinkTracker.Scrapper.Services;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using Quartz;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -20,6 +22,14 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
 builder.Services.AddNpgsqlDataSource(connectionString);
 
 builder.Services.AddOptions<ScrapperOptions>().Bind(builder.Configuration).ValidateOnStart();
+builder
+    .Services.AddOptions<IpRateLimitingOptions>()
+    .Bind(builder.Configuration.GetSection("RateLimiting"))
+    .Validate(options => options.PermitLimit > 0, "RateLimiting:PermitLimit должен быть больше 0")
+    .Validate(options => options.Window > TimeSpan.Zero, "RateLimiting:Window должен быть больше 0")
+    .Validate(options => options.QueueLimit >= 0, "RateLimiting:QueueLimit должен быть больше или равен 0")
+    .ValidateOnStart();
+var rateLimitingOptions = builder.Configuration.GetSection("RateLimiting").Get<IpRateLimitingOptions>() ?? new IpRateLimitingOptions();
 
 builder
     .Services.AddOptions<ValkeyOptions>()
@@ -29,6 +39,25 @@ builder
     .ValidateOnStart();
 
 builder.Services.AddSingleton<ILinksCacheService, ValkeyLinksCacheService>();
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var remoteIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            remoteIp,
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitingOptions.PermitLimit,
+                Window = rateLimitingOptions.Window,
+                QueueLimit = rateLimitingOptions.QueueLimit,
+                AutoReplenishment = true,
+            }
+        );
+    });
+});
 
 var scrapperOptions = builder.Configuration.Get<ScrapperOptions>() ?? new ScrapperOptions();
 
@@ -172,6 +201,7 @@ builder.Services.AddControllers(options =>
 var app = builder.Build();
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

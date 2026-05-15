@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Globalization;
+using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
 using Dapper;
@@ -19,6 +20,7 @@ namespace LinkTracker.Tests.IntegrationTests;
 
 public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperApiMarker>, IAsyncLifetime
 {
+    private const string CacheKeyPrefix = "links:list:";
     private const string ValkeyPassword = "bitnami";
 
     private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(2);
@@ -111,7 +113,7 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
     {
         using var client = CreateValkeyClient();
 
-        return await client.GetAsync(chatId.ToString());
+        return await client.GetAsync(BuildCacheKey(chatId));
     }
 
     public async Task SetRawCacheValueAsync(long chatId, ListLinksResponse response, TimeSpan ttl)
@@ -120,7 +122,12 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         var json = JsonSerializer.Serialize(response, JsonOptions);
 
-        await client.SetAsync(chatId.ToString(), json, (int)Math.Ceiling(ttl.TotalSeconds));
+        await client.SetAsync(BuildCacheKey(chatId), json, (int)Math.Ceiling(ttl.TotalSeconds));
+    }
+
+    private static string BuildCacheKey(long chatId)
+    {
+        return CacheKeyPrefix + chatId.ToString(CultureInfo.InvariantCulture);
     }
 
     public async Task WaitUntilCacheMissingAsync(long chatId, TimeSpan timeout)
@@ -162,17 +169,17 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
             {
                 throw new InvalidOperationException(
                     $"""
-                     Не удалось получить статистику команд Valkey на порту {port}.
+                    Не удалось получить статистику команд Valkey на порту {port}.
 
-                     ExitCode:
-                     {result.ExitCode}
+                    ExitCode:
+                    {result.ExitCode}
 
-                     Stdout:
-                     {result.Stdout}
+                    Stdout:
+                    {result.Stdout}
 
-                     Stderr:
-                     {result.Stderr}
-                     """
+                    Stderr:
+                    {result.Stderr}
+                    """
                 );
             }
 
@@ -289,14 +296,14 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         throw new TimeoutException(
             $"""
-             Valkey Cluster не перешел в cluster_state:ok.
+            Valkey Cluster не перешел в cluster_state:ok.
 
-             Last cluster info:
-             {lastInfo}
+            Last cluster info:
+            {lastInfo}
 
-             Last cluster nodes:
-             {lastNodes}
-             """
+            Last cluster nodes:
+            {lastNodes}
+            """
         );
     }
 
@@ -342,11 +349,11 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
 
         throw new TimeoutException(
             $"""
-             Valkey-нода на порту {port} не стартовала.
+            Valkey-нода на порту {port} не стартовала.
 
-             Last output:
-             {lastOutput}
-             """
+            Last output:
+            {lastOutput}
+            """
         );
     }
 
@@ -358,20 +365,20 @@ public sealed class ScrapperValkeyTestFactory : WebApplicationFactory<ScrapperAp
         {
             throw new InvalidOperationException(
                 $"""
-                 {errorMessage}
+                {errorMessage}
 
-                 Command:
-                 {command}
+                Command:
+                {command}
 
-                 ExitCode:
-                 {result.ExitCode}
+                ExitCode:
+                {result.ExitCode}
 
-                 Stdout:
-                 {result.Stdout}
+                Stdout:
+                {result.Stdout}
 
-                 Stderr:
-                 {result.Stderr}
-                 """
+                Stderr:
+                {result.Stderr}
+                """
             );
         }
     }

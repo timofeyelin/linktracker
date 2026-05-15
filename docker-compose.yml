@@ -169,9 +169,9 @@ services:
       - --appendonly
       - "yes"
       - --requirepass
-      - bitnami
+      - ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}
       - --masterauth
-      - bitnami
+      - ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}
       - --protected-mode
       - "no"
       - --cluster-announce-ip
@@ -192,7 +192,7 @@ services:
     networks:
       - backend
     healthcheck:
-      test: [ "CMD-SHELL", "valkey-cli -a bitnami ping | grep PONG" ]
+      test: [ "CMD-SHELL", "valkey-cli -a ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env} ping | grep PONG" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -214,9 +214,9 @@ services:
       - --appendonly
       - "yes"
       - --requirepass
-      - bitnami
+      - ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}
       - --masterauth
-      - bitnami
+      - ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}
       - --protected-mode
       - "no"
       - --cluster-announce-ip
@@ -230,7 +230,7 @@ services:
     depends_on:
       - valkey-node-0
     healthcheck:
-      test: [ "CMD-SHELL", "valkey-cli -p 6380 -a bitnami ping | grep PONG" ]
+      test: [ "CMD-SHELL", "valkey-cli -p 6380 -a ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env} ping | grep PONG" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -252,9 +252,9 @@ services:
       - --appendonly
       - "yes"
       - --requirepass
-      - bitnami
+      - ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}
       - --masterauth
-      - bitnami
+      - ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env}
       - --protected-mode
       - "no"
       - --cluster-announce-ip
@@ -269,7 +269,7 @@ services:
       - valkey-node-0
       - valkey-node-1
     healthcheck:
-      test: [ "CMD-SHELL", "valkey-cli -p 6381 -a bitnami ping | grep PONG" ]
+      test: [ "CMD-SHELL", "valkey-cli -p 6381 -a ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env} ping | grep PONG" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -288,10 +288,10 @@ services:
     entrypoint: [ "/bin/sh", "-c" ]
     command: |
       "
-      if valkey-cli -p 6379 -a bitnami cluster info | grep -q 'cluster_state:ok'; then
+      if valkey-cli -p 6379 -a ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env} cluster info | grep -q 'cluster_state:ok'; then
         echo 'Valkey cluster already initialized'
       else
-        echo 'yes' | valkey-cli -a bitnami --cluster create 127.0.0.1:6379 127.0.0.1:6380 127.0.0.1:6381 --cluster-replicas 0
+        echo 'yes' | valkey-cli -a ${VALKEY_PASSWORD:?Set VALKEY_PASSWORD in .env} --cluster create 127.0.0.1:6379 127.0.0.1:6380 127.0.0.1:6381 --cluster-replicas 0
       fi
       "
 

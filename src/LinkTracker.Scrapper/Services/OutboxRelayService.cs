@@ -1,16 +1,19 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using LinkTracker.Scrapper.Core.Abstractions;
+using LinkTracker.Scrapper.Core.Domain;
 using LinkTracker.Scrapper.Core.DTO;
+using LinkTracker.Scrapper.Options;
+using Microsoft.Extensions.Options;
 
 namespace LinkTracker.Scrapper.Services;
 
-public class OutboxRelayService(IServiceProvider serviceProvider, ILogger<OutboxRelayService> logger) : BackgroundService
+public class OutboxRelayService(IServiceProvider serviceProvider, IOptions<OutboxOptions> options, ILogger<OutboxRelayService> logger) : BackgroundService
 {
-    private readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(2);
+    private readonly OutboxOptions _options = options.Value;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        logger.LogInformation("Outbox Relay Worker успешно запущен и готов к пересылке сообщений.");
+        logger.LogInformation("Фоновая обработка outbox запущена.");
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -20,51 +23,77 @@ public class OutboxRelayService(IServiceProvider serviceProvider, ILogger<Outbox
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Критическая ошибка в цикле Outbox Relay. Повтор через {Interval}...", _pollInterval);
+                logger.LogError(ex, "Ошибка цикла обработки outbox. Следующая попытка через {Interval}.", _options.PollInterval);
             }
 
-            await Task.Delay(_pollInterval, stoppingToken);
+            await Task.Delay(_options.PollInterval, stoppingToken);
         }
     }
 
     private async Task ProcessOutboxBatchAsync(CancellationToken cancellationToken)
     {
-        using var scope = serviceProvider.CreateScope();
-        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var messageSender = scope.ServiceProvider.GetRequiredService<IMessageSender>();
-
-        await unitOfWork.BeginAsync(cancellationToken);
-
-        var messages = await unitOfWork.Outboxes.GetUnprocessedMessagesAsync(50, cancellationToken);
+        var messages = await LoadBatchAsync(cancellationToken);
 
         if (messages.Count == 0)
         {
-            await unitOfWork.CommitAsync(cancellationToken);
             return;
         }
 
-        logger.LogInformation("Outbox: Найдено {Count} неотправленных сообщений. Начинаем пересылку...", messages.Count);
+        logger.LogInformation("В outbox найдено сообщений для отправки: {Count}.", messages.Count);
 
         foreach (var message in messages)
         {
             try
             {
+                using var scope = serviceProvider.CreateScope();
+                var messageSender = scope.ServiceProvider.GetRequiredService<IMessageSender>();
+
                 var linkUpdate = JsonSerializer.Deserialize<LinkUpdate>(message.Payload);
                 if (linkUpdate == null)
                 {
-                    throw new Exception("Не удалось десериализовать Payload.");
+                    throw new InvalidOperationException($"Не удалось десериализовать payload outbox-сообщения {message.Id}.");
                 }
 
                 await messageSender.SendAsync(linkUpdate, message.Id, cancellationToken);
-
-                await unitOfWork.Outboxes.MarkAsProcessedAsync(message.Id, cancellationToken);
+                await MarkProcessedAsync(message.Id, cancellationToken);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Outbox: Ошибка отправки сообщения {MessageId} в брокер. Сообщение останется неотправленным и будет повторено.", message.Id);
+                logger.LogError(ex, "Не удалось отправить outbox-сообщение {MessageId}. Сообщение будет обработано повторно.", message.Id);
+                await MarkFailedAsync(message.Id, ex.Message, cancellationToken);
             }
         }
+    }
 
+    private async Task<List<OutboxMessage>> LoadBatchAsync(CancellationToken cancellationToken)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        await unitOfWork.BeginAsync(cancellationToken);
+        var messages = await unitOfWork.Outboxes.GetUnprocessedMessagesAsync(_options.BatchSize, _options.MaxAttempts, _options.LockTtl, cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
+
+        return messages;
+    }
+
+    private async Task MarkProcessedAsync(Guid messageId, CancellationToken cancellationToken)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        await unitOfWork.BeginAsync(cancellationToken);
+        await unitOfWork.Outboxes.MarkAsProcessedAsync(messageId, cancellationToken);
+        await unitOfWork.CommitAsync(cancellationToken);
+    }
+
+    private async Task MarkFailedAsync(Guid messageId, string error, CancellationToken cancellationToken)
+    {
+        using var scope = serviceProvider.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        await unitOfWork.BeginAsync(cancellationToken);
+        await unitOfWork.Outboxes.MarkAsFailedAsync(messageId, error, _options.MaxAttempts, cancellationToken);
         await unitOfWork.CommitAsync(cancellationToken);
     }
 }

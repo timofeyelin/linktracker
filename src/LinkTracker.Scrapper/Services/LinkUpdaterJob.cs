@@ -11,18 +11,18 @@ using Quartz;
 namespace LinkTracker.Scrapper.Services;
 
 [DisallowConcurrentExecution]
-public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory scopeFactory, IOptions<SchedulerOptions> schedulerOptions) : IJob
+public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory scopeFactory, IOptions<SchedulerOptions> schedulerOptions, IOptions<ScrapperOptions> scrapperOptions) : IJob
 {
     private readonly int _batchSize = schedulerOptions.Value.BatchSize;
     private readonly TimeSpan _expirationTime = schedulerOptions.Value.ExpirationTime;
     private readonly int _threads = schedulerOptions.Value.ParallelThreads;
+    private readonly bool _useOutbox = scrapperOptions.Value.NotificationType != NotificationTransport.HTTP;
 
     public async Task Execute(IJobExecutionContext context)
     {
         var ct = context.CancellationToken;
         using var mainScope = scopeFactory.CreateScope();
         var mainLinkService = mainScope.ServiceProvider.GetRequiredService<ILinkService>();
-        var mainMessageSender = mainScope.ServiceProvider.GetRequiredService<IMessageSender>();
 
         var links = await mainLinkService.GetLinksForUpdateAsync(_batchSize, _expirationTime, ct);
         if (links.Count == 0)
@@ -48,41 +48,80 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                 {
                     if (!Uri.TryCreate(link.Url, UriKind.Absolute, out var uri))
                     {
-                        logger.LogWarning("Невалидный URL: {Url}", link.Url);
+                        logger.LogWarning("Некорректный URL: {Url}", link.Url);
+                        await unitOfWork.BeginAsync(token);
+                        await unitOfWork.Links.UpdateLinkCheckedAtAsync(link.Id, DateTimeOffset.UtcNow, token);
+                        await unitOfWork.CommitAsync(token);
                         return;
                     }
 
-                    var trackedLink = new TrackedLink { Id = link.Id, Url = link.Url, LastUpdatedAt = link.LastUpdatedAt };
-
+                    var trackedLink = new TrackedLink
+                    {
+                        Id = link.Id,
+                        Url = link.Url,
+                        LastUpdatedAt = link.LastUpdatedAt,
+                        LastCheckedAt = link.LastCheckedAt,
+                    };
                     var handler = handlers.FirstOrDefault(x => x.CanHandle(uri));
                     var updates = handler is null ? Array.Empty<LinkUpdate>() : await handler.GetUpdatesAsync(trackedLink, token);
+                    var directNotifications = new List<(LinkUpdate Update, Guid EventId)>();
+
+                    await unitOfWork.BeginAsync(token);
 
                     if (updates.Length > 0)
                     {
-                        await unitOfWork.BeginAsync(token);
-
                         foreach (var update in updates)
                         {
                             var filteredChatIds = link.Subscriptions.Where(sub => sub.Filters.Count == 0 || sub.Filters.Any(f => update.Description.Contains(f, StringComparison.OrdinalIgnoreCase))).Select(sub => sub.ChatId).Distinct().ToArray();
 
-                            if (filteredChatIds.Length <= 0)
+                            if (filteredChatIds.Length == 0)
                             {
                                 continue;
                             }
 
-                            var payload = JsonSerializer.Serialize(update with { ChatIds = filteredChatIds });
-                            var outboxMessage = new OutboxMessage { Id = Guid.NewGuid(), EventType = OutboxEventType.LinkUpdate, Payload = payload, CreatedAt = DateTimeOffset.UtcNow };
+                            var eventId = Guid.NewGuid();
+                            var notification = update with { ChatIds = filteredChatIds, EventId = eventId };
 
-                            await unitOfWork.Outboxes.AddAsync(outboxMessage, token);
+                            if (_useOutbox)
+                            {
+                                var payload = JsonSerializer.Serialize(notification);
+                                var outboxMessage = new OutboxMessage
+                                {
+                                    Id = eventId,
+                                    EventType = OutboxEventType.LinkUpdate,
+                                    Payload = payload,
+                                    CreatedAt = DateTimeOffset.UtcNow,
+                                };
+
+                                await unitOfWork.Outboxes.AddAsync(outboxMessage, token);
+                            }
+                            else
+                            {
+                                directNotifications.Add((notification, eventId));
+                            }
                         }
 
                         await unitOfWork.Links.UpdateLinkLastUpdatedAsync(link.Id, DateTimeOffset.UtcNow, token);
-                        await unitOfWork.CommitAsync(token);
+                    }
+                    else
+                    {
+                        await unitOfWork.Links.UpdateLinkCheckedAtAsync(link.Id, DateTimeOffset.UtcNow, token);
+                    }
+
+                    await unitOfWork.CommitAsync(token);
+
+                    if (!_useOutbox)
+                    {
+                        var messageSender = threadScope.ServiceProvider.GetRequiredService<IMessageSender>();
+                        foreach (var (notification, eventId) in directNotifications)
+                        {
+                            await messageSender.SendAsync(notification, eventId, token);
+                        }
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    logger.LogError(ex, "Ошибка при обработке {Url}", link.Url);
+                    logger.LogError(ex, "Ошибка при обработке ссылки {Url}", link.Url);
                     failedLinks.Add((link.Url, allChatIds));
                 }
             }
@@ -90,23 +129,65 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
 
         if (!failedLinks.IsEmpty)
         {
-            await SendErrorReportAsync(failedLinks, mainMessageSender, ct);
+            await SaveErrorReportAsync(failedLinks, ct);
         }
     }
 
-    private async Task SendErrorReportAsync(IEnumerable<(string Url, long[] ChatIds)> failedLinks, IMessageSender messageSender, CancellationToken ct)
+    private async Task SaveErrorReportAsync(IEnumerable<(string Url, long[] ChatIds)> failedLinks, CancellationToken cancellationToken)
     {
         var reportsByChat = failedLinks.SelectMany(f => f.ChatIds.Select(chatId => new { chatId, f.Url })).GroupBy(x => x.chatId);
+        using var scope = scopeFactory.CreateScope();
+
+        if (!_useOutbox)
+        {
+            var messageSender = scope.ServiceProvider.GetRequiredService<IMessageSender>();
+            foreach (var chatGroup in reportsByChat)
+            {
+                var eventId = Guid.NewGuid();
+                var update = new LinkUpdate
+                {
+                    ChatIds = [chatGroup.Key],
+                    Description = CreateErrorReportText(chatGroup.Select(x => x.Url)),
+                    Url = "link-tracker://system-report",
+                    EventId = eventId,
+                };
+
+                await messageSender.SendAsync(update, eventId, cancellationToken);
+            }
+
+            return;
+        }
+
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        await unitOfWork.BeginAsync(cancellationToken);
 
         foreach (var chatGroup in reportsByChat)
         {
-            var message = "Не удалось проверить некоторые ссылки из-за временных проблем:\n" + string.Join("\n", chatGroup.Select(x => $"• {x.Url}"));
+            var eventId = Guid.NewGuid();
+            var update = new LinkUpdate
+            {
+                ChatIds = [chatGroup.Key],
+                Description = CreateErrorReportText(chatGroup.Select(x => x.Url)),
+                Url = "link-tracker://system-report",
+                EventId = eventId,
+            };
+            var payload = JsonSerializer.Serialize(update);
+            var outboxMessage = new OutboxMessage
+            {
+                Id = eventId,
+                EventType = OutboxEventType.LinkUpdate,
+                Payload = payload,
+                CreatedAt = DateTimeOffset.UtcNow,
+            };
 
-            await messageSender.SendAsync(
-                new LinkUpdate { ChatIds = [chatGroup.Key], Description = message, Url = "System Report" },
-                Guid.NewGuid(),
-                ct
-            );
+            await unitOfWork.Outboxes.AddAsync(outboxMessage, cancellationToken);
         }
+
+        await unitOfWork.CommitAsync(cancellationToken);
+    }
+
+    private static string CreateErrorReportText(IEnumerable<string> urls)
+    {
+        return "Некоторые ссылки не удалось проверить из-за временных проблем:\n" + string.Join("\n", urls.Select(url => $"- {url}"));
     }
 }

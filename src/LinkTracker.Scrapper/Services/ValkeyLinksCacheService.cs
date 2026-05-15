@@ -10,6 +10,7 @@ namespace LinkTracker.Scrapper.Services;
 
 public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
 {
+    private const string CacheKeyPrefix = "links:list:";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly ILogger<ValkeyLinksCacheService> _logger;
 
@@ -120,7 +121,12 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
         if (_options.ClientSideCachingEnabled)
         {
             client.UseClientSideCaching(
-                new ClientSideCachingOptions { Capacity = Math.Max(1, _options.ClientSideCachingCapacity), KeyFilter = key => long.TryParse(key, out _), CheckExpired = (_, lastAccessedAt) => DateTime.Now.Subtract(lastAccessedAt) > _options.Ttl }
+                new ClientSideCachingOptions
+                {
+                    Capacity = Math.Max(1, _options.ClientSideCachingCapacity),
+                    KeyFilter = key => key.StartsWith(CacheKeyPrefix, StringComparison.Ordinal),
+                    CheckExpired = (_, lastAccessedAt) => DateTime.UtcNow.Subtract(lastAccessedAt.ToUniversalTime()) > _options.Ttl,
+                }
             );
         }
 
@@ -134,6 +140,6 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
 
     private static string BuildCacheKey(long chatId)
     {
-        return chatId.ToString(CultureInfo.InvariantCulture);
+        return CacheKeyPrefix + chatId.ToString(CultureInfo.InvariantCulture);
     }
 }

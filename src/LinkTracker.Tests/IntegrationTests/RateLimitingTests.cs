@@ -37,7 +37,13 @@ public class RateLimitingTests
             });
         });
         var client = factory.CreateClient();
-        var update = new LinkUpdate { Id = 1, Url = "https://github.com/test/test", Description = "тест rate limiting", ChatIds = [12345L] };
+        var update = new LinkUpdate
+        {
+            Id = 1,
+            Url = "https://github.com/test/test",
+            Description = "тест rate limiting",
+            ChatIds = [12345L],
+        };
 
         var firstResponse = await client.PostAsJsonAsync("/updates", update);
         var secondResponse = await client.PostAsJsonAsync("/updates", update);

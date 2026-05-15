@@ -11,6 +11,8 @@ namespace LinkTracker.Scrapper.DataAccess.Orm.Orm;
 
 public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository> _logger) : ILinkRepository
 {
+    private static readonly TimeSpan LinkReservationTtl = TimeSpan.FromMinutes(5);
+
     public async Task<TrackedLink?> AddAsync(long chatId, string url, string source, List<string> tags, List<string> filters, CancellationToken cancellationToken)
     {
         tags ??= [];
@@ -37,7 +39,12 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                     throw new LinkAlreadyTrackedException($"Вы уже отслеживаете ссылку {url}");
                 }
 
-                var subscription = new SubscriptionEntity { ChatId = chatId, Link = link, Filters = filters };
+                var subscription = new SubscriptionEntity
+                {
+                    ChatId = chatId,
+                    Link = link,
+                    Filters = filters,
+                };
                 dbContext.Subscriptions.Add(subscription);
 
                 if (tags.Count != 0)
@@ -57,7 +64,12 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                         }
 
                         subscription.SubscriptionTags.Add(
-                            new SubscriptionTagEntity { ChatId = chatId, Tag = tagEntity, Subscription = subscription }
+                            new SubscriptionTagEntity
+                            {
+                                ChatId = chatId,
+                                Tag = tagEntity,
+                                Subscription = subscription,
+                            }
                         );
                     }
                 }
@@ -71,7 +83,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                     Url = link.Url,
                     Tags = tags,
                     Filters = filters,
-                    LastUpdatedAt = link.LastObservedUpdateAt
+                    LastUpdatedAt = link.LastObservedUpdateAt,
                 };
             }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: "23505" } pgEx)
@@ -112,7 +124,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
             Url = subscription.Link.Url,
             Filters = subscription.Filters,
             Tags = subscription.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-            LastUpdatedAt = subscription.Link.LastObservedUpdateAt
+            LastUpdatedAt = subscription.Link.LastObservedUpdateAt,
         };
 
         dbContext.Subscriptions.Remove(subscription);
@@ -141,7 +153,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                     Url = s.Link.Url,
                     Filters = s.Filters,
                     Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-                    LastUpdatedAt = s.Link.LastObservedUpdateAt
+                    LastUpdatedAt = s.Link.LastObservedUpdateAt,
                 })
                 .ToListAsync(cancellationToken);
         }
@@ -162,7 +174,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                 Url = s.Link.Url,
                 Filters = s.Filters,
                 Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
-                LastUpdatedAt = s.Link.LastObservedUpdateAt
+                LastUpdatedAt = s.Link.LastObservedUpdateAt,
             })
             .ToListAsync(cancellationToken);
     }
@@ -188,59 +200,67 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
                 Filters = s.Filters,
                 Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
                 LastUpdatedAt = s.Link.LastObservedUpdateAt,
-                LastCheckedAt = s.Link.LastCheckedAt
+                LastCheckedAt = s.Link.LastCheckedAt,
             })
             .ToListAsync(cancellationToken);
     }
 
     public async Task<List<LinkForUpdate>> GetLinksForUpdateAsync(int batchSize, TimeSpan expirationTime, CancellationToken cancellationToken)
     {
-        var reservedLinks = await dbContext
+        var candidateLinks = await dbContext
             .Links.FromSqlInterpolated(
                 $"""
 
-                             WITH links_for_update AS (
-                                 SELECT id FROM links
-                                 WHERE (last_checked_at IS NULL OR last_checked_at <= now() - {expirationTime})
-                                   AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
-                                 ORDER BY last_checked_at ASC NULLS FIRST, id ASC
-                                 LIMIT {batchSize}
-                                 FOR UPDATE SKIP LOCKED
-                             )
-                             UPDATE links l
-                             SET last_checked_at = now()
-                             FROM links_for_update u
-                             WHERE l.id = u.id
-                             RETURNING l.*
-                 """
+                            WITH candidates AS (
+                                SELECT id
+                                FROM links
+                                WHERE (last_checked_at IS NULL OR last_checked_at <= now() - {expirationTime})
+                                  AND (check_reserved_until IS NULL OR check_reserved_until <= now())
+                                  AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.link_id = links.id)
+                                ORDER BY last_checked_at ASC NULLS FIRST, id ASC
+                                LIMIT {batchSize}
+                                FOR UPDATE SKIP LOCKED
+                            )
+                            UPDATE links AS l
+                            SET check_reserved_until = now() + {LinkReservationTtl}
+                            FROM candidates c
+                            WHERE l.id = c.id
+                            RETURNING l.*
+                """
             )
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
-        if (reservedLinks.Count == 0)
+        if (candidateLinks.Count == 0)
         {
             return [];
         }
 
-        var reservedIds = reservedLinks.Select(l => l.Id).ToList();
+        var candidateIds = candidateLinks.Select(l => l.Id).ToList();
 
         return await dbContext
-            .Links.Where(l => reservedIds.Contains(l.Id))
+            .Links.Where(l => candidateIds.Contains(l.Id))
             .Select(l => new LinkForUpdate
             {
                 Id = l.Id,
                 Url = l.Url,
                 LastUpdatedAt = l.LastObservedUpdateAt,
+                LastCheckedAt = l.LastCheckedAt,
                 Subscriptions = l
-                    .Subscriptions.Select(s => new SubscriptionJsonDto { ChatId = s.ChatId, Filters = s.Filters, Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList() })
-                    .ToList()
+                    .Subscriptions.Select(s => new SubscriptionJsonDto
+                    {
+                        ChatId = s.ChatId,
+                        Filters = s.Filters,
+                        Tags = s.SubscriptionTags.Select(st => st.Tag.Name).ToList(),
+                    })
+                    .ToList(),
             })
             .ToListAsync(cancellationToken);
     }
 
     public async Task UpdateLinkLastUpdatedAsync(long id, DateTimeOffset newUpdatedAt, CancellationToken cancellationToken)
     {
-        var rowsAffected = await dbContext.Links.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastObservedUpdateAt, newUpdatedAt).SetProperty(l => l.LastCheckedAt, DateTimeOffset.UtcNow), cancellationToken);
+        var rowsAffected = await dbContext.Links.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastObservedUpdateAt, newUpdatedAt).SetProperty(l => l.LastCheckedAt, DateTimeOffset.UtcNow).SetProperty(l => l.CheckReservedUntil, (DateTimeOffset?)null), cancellationToken);
 
         if (rowsAffected == 0)
         {
@@ -254,7 +274,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
 
     public async Task UpdateLinkCheckedAtAsync(long id, DateTimeOffset checkedAt, CancellationToken cancellationToken)
     {
-        var rowsAffected = await dbContext.Links.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastCheckedAt, checkedAt), cancellationToken);
+        var rowsAffected = await dbContext.Links.Where(l => l.Id == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastCheckedAt, checkedAt).SetProperty(l => l.CheckReservedUntil, (DateTimeOffset?)null), cancellationToken);
 
         if (rowsAffected == 0)
         {
@@ -273,7 +293,7 @@ public class OrmLinkRepository(AppDbContext dbContext, ILogger<OrmLinkRepository
             return;
         }
 
-        var rowsAffected = await dbContext.Links.Where(l => ids.Contains(l.Id)).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastCheckedAt, checkedAt), cancellationToken);
+        var rowsAffected = await dbContext.Links.Where(l => ids.Contains(l.Id)).ExecuteUpdateAsync(s => s.SetProperty(l => l.LastCheckedAt, checkedAt).SetProperty(l => l.CheckReservedUntil, (DateTimeOffset?)null), cancellationToken);
 
         if (rowsAffected == 0)
         {

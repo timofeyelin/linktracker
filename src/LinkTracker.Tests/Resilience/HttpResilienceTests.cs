@@ -177,7 +177,13 @@ public class HttpResilienceTests
             attemptTimeout: TimeSpan.FromSeconds(1),
             maxRetryAttempts: 1,
             retryableStatusCodes: [502],
-            circuitBreaker: new OutgoingHttpCircuitBreakerOptions { FailureRateThreshold = 100, MinimumThroughput = 2, SamplingDuration = TimeSpan.FromSeconds(3), BreakDuration = breakDuration }
+            circuitBreaker: new OutgoingHttpCircuitBreakerOptions
+            {
+                FailureRateThreshold = 100,
+                MinimumThroughput = 2,
+                SamplingDuration = TimeSpan.FromSeconds(3),
+                BreakDuration = breakDuration,
+            }
         );
     }
 
@@ -195,10 +201,22 @@ public class HttpResilienceTests
         {
             TotalRequestTimeout = totalRequestTimeout ?? TimeSpan.FromSeconds(10),
             AttemptTimeout = attemptTimeout ?? TimeSpan.FromSeconds(3),
-            Retry = new OutgoingHttpRetryOptions { MaxRetryAttempts = maxRetryAttempts, Delay = retryDelay ?? TimeSpan.FromMilliseconds(50), BackoffType = backoffType, RetryableStatusCodes = retryableStatusCodes ?? [500, 502, 503, 504] },
+            Retry = new OutgoingHttpRetryOptions
+            {
+                MaxRetryAttempts = maxRetryAttempts,
+                Delay = retryDelay ?? TimeSpan.FromMilliseconds(50),
+                BackoffType = backoffType,
+                RetryableStatusCodes = retryableStatusCodes ?? [500, 502, 503, 504],
+            },
             CircuitBreaker =
                 circuitBreaker
-                ?? new OutgoingHttpCircuitBreakerOptions { FailureRateThreshold = 100, MinimumThroughput = 100, SamplingDuration = TimeSpan.FromSeconds(30), BreakDuration = TimeSpan.FromSeconds(5) }
+                ?? new OutgoingHttpCircuitBreakerOptions
+                {
+                    FailureRateThreshold = 100,
+                    MinimumThroughput = 100,
+                    SamplingDuration = TimeSpan.FromSeconds(30),
+                    BreakDuration = TimeSpan.FromSeconds(5),
+                },
         };
     }
 

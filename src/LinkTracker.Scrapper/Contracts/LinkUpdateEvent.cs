@@ -16,7 +16,7 @@ namespace LinkTracker.Contracts
 	[global::System.CodeDom.Compiler.GeneratedCodeAttribute("avrogen", "1.12.1+9110c693767c1dde2665b2b57939333478b12036")]
 	public partial class LinkUpdateEvent : global::Avro.Specific.ISpecificRecord
 	{
-		public static global::Avro.Schema _SCHEMA = global::Avro.Schema.Parse(@"{""type"":""record"",""name"":""LinkUpdateEvent"",""namespace"":""LinkTracker.Contracts"",""fields"":[{""name"":""id"",""doc"":""ID ссылки"",""type"":""long""},{""name"":""url"",""doc"":""Ссылка"",""type"":""string""},{""name"":""description"",""doc"":""Описание изменений"",""type"":""string""},{""name"":""tgChatIds"",""doc"":""ИД чатов"",""type"":{""type"":""array"",""items"":""long""}}]}");
+		public static global::Avro.Schema _SCHEMA = global::Avro.Schema.Parse(@"{""type"":""record"",""name"":""LinkUpdateEvent"",""namespace"":""LinkTracker.Contracts"",""fields"":[{""name"":""id"",""doc"":""ID ссылки"",""type"":""long""},{""name"":""url"",""doc"":""Ссылка"",""type"":""string""},{""name"":""description"",""doc"":""Описание изменений"",""type"":""string""},{""name"":""tgChatIds"",""doc"":""ИД чатов"",""type"":{""type"":""array"",""items"":""long""}},{""name"":""eventId"",""doc"":""Идентификатор события"",""default"":null,""type"":[""null"",""string""]}]}");
 		/// <summary>
 		/// ID ссылки
 		/// </summary>
@@ -33,6 +33,10 @@ namespace LinkTracker.Contracts
 		/// ИД чатов
 		/// </summary>
 		private IList<System.Int64> _tgChatIds;
+		/// <summary>
+		/// Идентификатор события
+		/// </summary>
+		private string _eventId;
 		public virtual global::Avro.Schema Schema
 		{
 			get
@@ -96,6 +100,20 @@ namespace LinkTracker.Contracts
 				this._tgChatIds = value;
 			}
 		}
+		/// <summary>
+		/// Идентификатор события
+		/// </summary>
+		public string eventId
+		{
+			get
+			{
+				return this._eventId;
+			}
+			set
+			{
+				this._eventId = value;
+			}
+		}
 		public virtual object Get(int fieldPos)
 		{
 			switch (fieldPos)
@@ -104,6 +122,7 @@ namespace LinkTracker.Contracts
 			case 1: return this.url;
 			case 2: return this.description;
 			case 3: return this.tgChatIds;
+			case 4: return this.eventId;
 			default: throw new global::Avro.AvroRuntimeException("Bad index " + fieldPos + " in Get()");
 			};
 		}
@@ -115,6 +134,7 @@ namespace LinkTracker.Contracts
 			case 1: this.url = (System.String)fieldValue; break;
 			case 2: this.description = (System.String)fieldValue; break;
 			case 3: this.tgChatIds = (IList<System.Int64>)fieldValue; break;
+			case 4: this.eventId = (System.String)fieldValue; break;
 			default: throw new global::Avro.AvroRuntimeException("Bad index " + fieldPos + " in Put()");
 			};
 		}

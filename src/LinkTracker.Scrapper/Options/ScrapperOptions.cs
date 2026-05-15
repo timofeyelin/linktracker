@@ -2,7 +2,8 @@ namespace LinkTracker.Scrapper.Options;
 
 public record ScrapperOptions
 {
-    [ConfigurationKeyName("access-type")] public DataAccessType AccessType { get; init; } = DataAccessType.SQL;
+    [ConfigurationKeyName("access-type")]
+    public DataAccessType AccessType { get; init; } = DataAccessType.SQL;
 
     public NotificationTransport NotificationType { get; init; } = NotificationTransport.Kafka;
 }
@@ -10,12 +11,12 @@ public record ScrapperOptions
 public enum DataAccessType
 {
     SQL,
-    ORM
+    ORM,
 }
 
 public enum NotificationTransport
 {
     Kafka,
     HTTP,
-    Fallback
+    Fallback,
 }

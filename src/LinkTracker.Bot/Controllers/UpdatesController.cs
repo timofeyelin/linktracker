@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Net;
 using LinkTracker.Bot.DTO;
 using LinkTracker.Bot.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -15,9 +14,7 @@ public class UpdatesController(NotificationQueue queue, ILogger<UpdatesControlle
     {
         logger.LogInformation("Получено обновление для ссылки {Url}. Количество целевых чатов для рассылки: {Count}", updateRequest.Url, updateRequest.ChatIds.Length);
 
-        var safeUrl = WebUtility.HtmlEncode(updateRequest.Url);
-        var safeDescription = WebUtility.HtmlEncode(updateRequest.Description);
-        var messageText = $"<b>Обновление по отслеживаемой ссылке!</b>\n\n<a href=\"{safeUrl}\">{safeUrl}</a>\n\n<i>{safeDescription}</i>";
+        var messageText = UpdateMessageFormatter.Format(updateRequest);
 
         foreach (var chatId in updateRequest.ChatIds)
         {

@@ -9,7 +9,7 @@ public class BotUpdateSender(IBotClient botClient, ILogger<BotUpdateSender> logg
     {
         logger.LogDebug("Отправка уведомления для ссылки {Url} в {ChatCount} чатов", update.Url, update.ChatIds.Length);
 
-        await botClient.SendUpdateAsync(update, cancellationToken);
+        await botClient.SendUpdateAsync(update with { EventId = eventId }, cancellationToken);
 
         logger.LogDebug("Уведомление для {Url} успешно отправлено", update.Url);
     }

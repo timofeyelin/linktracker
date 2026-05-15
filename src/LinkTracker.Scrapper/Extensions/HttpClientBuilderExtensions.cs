@@ -38,7 +38,7 @@ public static class HttpClientBuilderExtensions
         {
             HttpRetryBackoffType.Constant => DelayBackoffType.Constant,
             HttpRetryBackoffType.Exponential => DelayBackoffType.Exponential,
-            _ => throw new InvalidOperationException($"Неподдерживаемый тип backoff для retry: {backoffType}")
+            _ => throw new InvalidOperationException($"Неподдерживаемый тип backoff для retry: {backoffType}"),
         };
     }
 

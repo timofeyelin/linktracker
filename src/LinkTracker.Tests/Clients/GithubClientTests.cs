@@ -37,17 +37,17 @@ public class GithubClientTests : IDisposable
         var since = DateTimeOffset.UtcNow.AddDays(-1);
 
         var jsonResponse = """
-                           [
-                               {
-                                   "id": 100500,
-                                   "title": "Fix critical bug",
-                                   "state": "open",
-                                   "created_at": "2026-04-16T12:00:00Z",
-                                   "html_url": "https://github.com/test-owner/test-repo/issues/100500",
-                                   "user": { "login": "Tim" }
-                               }
-                           ]
-                           """;
+            [
+                {
+                    "id": 100500,
+                    "title": "Fix critical bug",
+                    "state": "open",
+                    "created_at": "2026-04-16T12:00:00Z",
+                    "html_url": "https://github.com/test-owner/test-repo/issues/100500",
+                    "user": { "login": "Tim" }
+                }
+            ]
+            """;
 
         _server.Given(Request.Create().WithPath($"/repos/{owner}/{repo}/issues").UsingGet().WithParam("state", "all").WithParam("since", since.ToString("o"))).RespondWith(Response.Create().WithStatusCode(HttpStatusCode.OK).WithHeader("Content-Type", "application/json").WithBody(jsonResponse));
 

@@ -1,17 +1,17 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-    <PropertyGroup>
-        <TargetFramework>net9.0</TargetFramework>
-        <ImplicitUsings>enable</ImplicitUsings>
-        <Nullable>enable</Nullable>
-    </PropertyGroup>
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
 
-    <ItemGroup>
-        <ProjectReference Include="..\LinkTracker.Scrapper.Core\LinkTracker.Scrapper.Core.csproj"/>
-    </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LinkTracker.Scrapper.Core\LinkTracker.Scrapper.Core.csproj" />
+  </ItemGroup>
 
-    <ItemGroup>
-        <PackageReference Include="Dapper" Version="2.1.72"/>
-        <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="9.0.13"/>
-        <PackageReference Include="Npgsql" Version="10.0.2"/>
-    </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.72" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="9.0.13" />
+    <PackageReference Include="Npgsql" Version="10.0.2" />
+  </ItemGroup>
 </Project>

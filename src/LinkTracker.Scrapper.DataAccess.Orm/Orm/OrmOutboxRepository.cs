@@ -17,14 +17,17 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
             Payload = message.Payload,
             CreatedAt = message.CreatedAt,
             ProcessedAt = message.ProcessedAt,
-            Error = message.Error
+            LockedUntil = message.LockedUntil,
+            FailedAt = message.FailedAt,
+            Attempts = message.Attempts,
+            Error = message.Error,
         };
 
         dbContext.OutboxMessages.Add(entity);
         return Task.CompletedTask;
     }
 
-    public async Task<List<OutboxMessage>> GetUnprocessedMessagesAsync(int batchSize, CancellationToken cancellationToken = default)
+    public async Task<List<OutboxMessage>> GetUnprocessedMessagesAsync(int batchSize, int maxAttempts, TimeSpan lockTtl, CancellationToken cancellationToken = default)
     {
         if (dbContext.Database.CurrentTransaction == null)
         {
@@ -34,12 +37,23 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
         var entities = await dbContext
             .OutboxMessages.FromSql(
                 $"""
-                 SELECT * FROM outbox_messages 
-                 WHERE processed_at IS NULL 
-                 ORDER BY created_at 
-                 LIMIT {batchSize} 
-                 FOR UPDATE SKIP LOCKED
-                 """
+                WITH candidates AS (
+                    SELECT id
+                    FROM outbox_messages
+                    WHERE processed_at IS NULL
+                      AND failed_at IS NULL
+                      AND attempts < {maxAttempts}
+                      AND (locked_until IS NULL OR locked_until <= now())
+                    ORDER BY created_at
+                    LIMIT {batchSize}
+                    FOR UPDATE SKIP LOCKED
+                )
+                UPDATE outbox_messages AS o
+                SET locked_until = now() + {lockTtl}
+                FROM candidates c
+                WHERE o.id = c.id
+                RETURNING o.*
+                """
             )
             .ToListAsync(cancellationToken);
 
@@ -51,13 +65,23 @@ public class OrmOutboxRepository(AppDbContext dbContext) : IOutboxRepository
                 Payload = e.Payload,
                 CreatedAt = e.CreatedAt,
                 ProcessedAt = e.ProcessedAt,
-                Error = e.Error
+                LockedUntil = e.LockedUntil,
+                FailedAt = e.FailedAt,
+                Attempts = e.Attempts,
+                Error = e.Error,
             })
             .ToList();
     }
 
     public async Task MarkAsProcessedAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await dbContext.OutboxMessages.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ProcessedAt, DateTimeOffset.UtcNow), cancellationToken);
+        await dbContext.OutboxMessages.Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ProcessedAt, DateTimeOffset.UtcNow).SetProperty(p => p.LockedUntil, (DateTimeOffset?)null).SetProperty(p => p.Error, (string?)null), cancellationToken);
+    }
+
+    public async Task MarkAsFailedAsync(Guid id, string error, int maxAttempts, CancellationToken cancellationToken = default)
+    {
+        await dbContext
+            .OutboxMessages.Where(x => x.Id == id && x.ProcessedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Attempts, p => p.Attempts + 1).SetProperty(p => p.LockedUntil, (DateTimeOffset?)null).SetProperty(p => p.FailedAt, p => p.Attempts + 1 >= maxAttempts ? DateTimeOffset.UtcNow : p.FailedAt).SetProperty(p => p.Error, error), cancellationToken);
     }
 }

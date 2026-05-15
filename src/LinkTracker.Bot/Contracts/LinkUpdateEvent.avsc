@@ -25,6 +25,15 @@
         "items": "long"
       },
       "doc": "ИД чатов"
+    },
+    {
+      "name": "eventId",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Идентификатор события"
     }
   ]
 }

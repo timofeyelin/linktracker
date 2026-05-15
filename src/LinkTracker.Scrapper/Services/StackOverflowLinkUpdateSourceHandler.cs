@@ -20,8 +20,8 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
         var questionResponse = await stackOverflowClient.GetQuestionAsync(link.Url, cancellationToken);
         var questionTitle = questionResponse?.Items.FirstOrDefault()?.Title ?? "Вопрос";
 
-        var answers = await stackOverflowClient.GetAnswersAsync(link.Url, link.LastCheckedAt, cancellationToken);
         var threshold = link.LastCheckedAt ?? link.LastUpdatedAt;
+        var answers = await stackOverflowClient.GetAnswersAsync(link.Url, threshold, cancellationToken);
 
         foreach (var answer in answers)
         {
@@ -32,16 +32,22 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
             }
 
             var preview = TextFormatter.Truncate(answer.BodyMarkdown);
-            var description = $"Новый ответ от {answer.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {answerDate:f}\n" + $"Превью: {preview}";
+            var createdAt = TextFormatter.FormatTimestamp(answerDate);
+            var description = $"Новый ответ от {answer.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {createdAt}\n" + $"Превью: {preview}";
 
             logger.LogDebug("Новый ответ в StackOverflow от {Author} к вопросу: {Title}", answer.Owner?.DisplayName, questionTitle);
 
             updates.Add(
-                new LinkUpdate { Id = link.Id, Url = link.Url, Description = description }
+                new LinkUpdate
+                {
+                    Id = link.Id,
+                    Url = link.Url,
+                    Description = description,
+                }
             );
         }
 
-        var questionComments = await stackOverflowClient.GetQuestionCommentsAsync(link.Url, link.LastCheckedAt, cancellationToken);
+        var questionComments = await stackOverflowClient.GetQuestionCommentsAsync(link.Url, threshold, cancellationToken);
         foreach (var comment in questionComments)
         {
             var commentDate = DateTimeOffset.FromUnixTimeSeconds(comment.CreationDate);
@@ -51,30 +57,42 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
             }
 
             var preview = TextFormatter.Truncate(comment.BodyMarkdown);
-            var description = $"Новый комментарий от {comment.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {commentDate:f}\n" + $"Превью: {preview}";
+            var createdAt = TextFormatter.FormatTimestamp(commentDate);
+            var description = $"Новый комментарий от {comment.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {createdAt}\n" + $"Превью: {preview}";
 
             logger.LogDebug("Новый комментарий в StackOverflow от {Author} к вопросу: {Title}", comment.Owner?.DisplayName, questionTitle);
 
             updates.Add(
-                new LinkUpdate { Id = link.Id, Url = link.Url, Description = description }
+                new LinkUpdate
+                {
+                    Id = link.Id,
+                    Url = link.Url,
+                    Description = description,
+                }
             );
         }
 
         var answerIds = answers.Select(a => a.AnswerId).ToArray();
         if (answerIds.Length > 0)
         {
-            var answerComments = await stackOverflowClient.GetAnswersCommentsAsync(answerIds, link.LastCheckedAt, cancellationToken);
+            var answerComments = await stackOverflowClient.GetAnswersCommentsAsync(answerIds, threshold, cancellationToken);
             foreach (var comment in answerComments)
             {
                 var commentDate = DateTimeOffset.FromUnixTimeSeconds(comment.CreationDate);
-                if (commentDate <= link.LastCheckedAt)
+                if (commentDate <= threshold)
                 {
                     continue;
                 }
 
                 var preview = TextFormatter.Truncate(comment.BodyMarkdown);
+                var createdAt = TextFormatter.FormatTimestamp(commentDate);
                 updates.Add(
-                    new LinkUpdate { Id = link.Id, Url = link.Url, Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {commentDate:f}\nПревью: {preview}" }
+                    new LinkUpdate
+                    {
+                        Id = link.Id,
+                        Url = link.Url,
+                        Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {createdAt}\nПревью: {preview}",
+                    }
                 );
             }
         }

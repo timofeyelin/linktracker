@@ -36,7 +36,15 @@ builder
     .ValidateOnStart();
 builder.Services.Configure<BotOptions>(builder.Configuration.GetSection(nameof(BotOptions)));
 builder.Services.Configure<ScrapperClientOptions>(builder.Configuration.GetSection(nameof(ScrapperClientOptions)));
-builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+builder
+    .Services.AddOptions<KafkaOptions>()
+    .Bind(builder.Configuration.GetSection("Kafka"))
+    .Validate(options => Enum.IsDefined(options.MessageFormat), "Kafka:MessageFormat должен быть Json или Avro")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers), "Kafka:BootstrapServers не должен быть пустым")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.TopicName), "Kafka:TopicName не должен быть пустым")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.DlqTopicName), "Kafka:DlqTopicName не должен быть пустым")
+    .Validate(options => options.MaxRetryCount > 0, "Kafka:MaxRetryCount должен быть больше 0")
+    .ValidateOnStart();
 var applicationOptions = builder.Configuration.Get<BotApplicationOptions>() ?? new BotApplicationOptions();
 var rateLimitingOptions = builder.Configuration.GetSection("RateLimiting").Get<IpRateLimitingOptions>() ?? new IpRateLimitingOptions();
 var httpResilienceOptions = builder.Configuration.GetSection("HttpResilience").Get<OutgoingHttpResilienceOptions>() ?? new OutgoingHttpResilienceOptions();
@@ -51,7 +59,13 @@ builder.Services.AddRateLimiter(options =>
 
         return RateLimitPartition.GetFixedWindowLimiter(
             remoteIp,
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = rateLimitingOptions.PermitLimit, Window = rateLimitingOptions.Window, QueueLimit = rateLimitingOptions.QueueLimit, AutoReplenishment = true }
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitingOptions.PermitLimit,
+                Window = rateLimitingOptions.Window,
+                QueueLimit = rateLimitingOptions.QueueLimit,
+                AutoReplenishment = true,
+            }
         );
     });
 });
@@ -59,7 +73,8 @@ builder.Services.AddRateLimiter(options =>
 builder
     .Services.AddHttpClient("telegram_bot_client")
     .RemoveAllLoggers()
-    .AddTypedClient<ITelegramBotClient>((httpClient, sp) =>
+    .AddTypedClient<ITelegramBotClient>(
+        (httpClient, sp) =>
         {
             var botConfig = sp.GetRequiredService<IOptions<BotOptions>>().Value;
 
@@ -67,7 +82,8 @@ builder
         }
     );
 builder
-    .Services.AddHttpClient<IScrapperClient, ScrapperClient>((sp, client) =>
+    .Services.AddHttpClient<IScrapperClient, ScrapperClient>(
+        (sp, client) =>
         {
             var opts = sp.GetRequiredService<IOptions<ScrapperClientOptions>>().Value;
             client.BaseAddress = new Uri(opts.BaseAddress);
@@ -116,7 +132,5 @@ app.Run();
 
 namespace LinkTracker.Bot
 {
-    public class BotApiMarker
-    {
-    }
+    public class BotApiMarker { }
 }

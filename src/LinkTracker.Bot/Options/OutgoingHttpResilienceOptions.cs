@@ -19,7 +19,7 @@ public sealed class OutgoingHttpRetryOptions
 public enum HttpRetryBackoffType
 {
     Constant,
-    Exponential
+    Exponential,
 }
 
 public sealed class OutgoingHttpCircuitBreakerOptions

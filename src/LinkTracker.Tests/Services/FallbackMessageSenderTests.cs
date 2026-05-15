@@ -42,6 +42,12 @@ public class FallbackMessageSenderTests
 
     private static LinkUpdate CreateUpdate()
     {
-        return new LinkUpdate { Id = 10, Url = "https://github.com/test/repo", Description = "тест fallback", ChatIds = [12345L] };
+        return new LinkUpdate
+        {
+            Id = 10,
+            Url = "https://github.com/test/repo",
+            Description = "тест fallback",
+            ChatIds = [12345L],
+        };
     }
 }

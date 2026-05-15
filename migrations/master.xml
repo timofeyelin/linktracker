@@ -8,4 +8,5 @@
 >
   <include relativeToChangelogFile="true" file="001-initial-schema.sql" />
   <include relativeToChangelogFile="true" file="002-add-outbox-table.sql" />
+  <include relativeToChangelogFile="true" file="003-add-processing-state.sql" />
 </databaseChangeLog>

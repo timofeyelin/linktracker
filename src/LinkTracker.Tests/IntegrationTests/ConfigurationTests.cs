@@ -73,12 +73,9 @@ public class ConfigurationTests
     }
 
     [Fact]
-    public async Task NotificationTypeConfiguration_ShouldUseFallbackByDefault()
+    public void NotificationTypeOptions_ShouldUseKafkaByDefault()
     {
-        var descriptor = await GetMessageSenderDescriptorAsync();
-
-        Assert.Equal(typeof(FallbackMessageSender), descriptor.ImplementationType);
-        Assert.Equal(ServiceLifetime.Scoped, descriptor.Lifetime);
+        Assert.Equal(NotificationTransport.Kafka, new ScrapperOptions().NotificationType);
     }
 
     [Theory]

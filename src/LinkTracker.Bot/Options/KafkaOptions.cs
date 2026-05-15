@@ -1,4 +1,4 @@
-﻿namespace LinkTracker.Bot.Options;
+namespace LinkTracker.Bot.Options;
 
 public record KafkaOptions
 {
@@ -8,4 +8,11 @@ public record KafkaOptions
     public string DlqTopicName { get; init; } = "link-updates-dlq";
     public int MaxRetryCount { get; init; } = 3;
     public string? SchemaRegistryUrl { get; init; } = "http://localhost:8082";
+    public KafkaMessageFormat MessageFormat { get; init; } = KafkaMessageFormat.Json;
+}
+
+public enum KafkaMessageFormat
+{
+    Json,
+    Avro,
 }

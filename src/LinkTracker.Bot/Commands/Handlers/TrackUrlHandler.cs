@@ -82,7 +82,7 @@ public class TrackUrlHandler(IScrapperClient scrapperClient, IUserStateManager s
 
             "stackoverflow.com" => segments.Length >= 2 && segments[0].Equals("questions", StringComparison.OrdinalIgnoreCase) && long.TryParse(segments[1], out _),
 
-            _ => false
+            _ => false,
         };
     }
 }

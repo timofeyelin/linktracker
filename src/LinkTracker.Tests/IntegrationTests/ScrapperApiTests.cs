@@ -146,9 +146,15 @@ public class ScrapperApiTests(ScrapperTestFactory factory)
                     Id = messageId,
                     EventType = OutboxEventType.LinkUpdate,
                     Payload = JsonSerializer.Serialize(
-                        new LinkUpdate { Id = trackedLink.Id, Url = trackedLink.Url, Description = "rollback check", ChatIds = [chatId] }
+                        new LinkUpdate
+                        {
+                            Id = trackedLink.Id,
+                            Url = trackedLink.Url,
+                            Description = "rollback check",
+                            ChatIds = [chatId],
+                        }
                     ),
-                    CreatedAt = DateTimeOffset.UtcNow
+                    CreatedAt = DateTimeOffset.UtcNow,
                 },
                 CancellationToken.None
             );

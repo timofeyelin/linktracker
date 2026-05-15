@@ -35,7 +35,11 @@ public class HelpCommandTests
     [Fact]
     public async Task HelpCommand_ShouldSendListOfCommands()
     {
-        var message = new Message { Chat = new Chat { Id = 12345 }, Text = "/help" };
+        var message = new Message
+        {
+            Chat = new Chat { Id = 12345 },
+            Text = "/help",
+        };
 
         await _helpCommand.ExecuteAsync(_botClientMock, message, CancellationToken.None);
 

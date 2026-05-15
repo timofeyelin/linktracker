@@ -53,6 +53,15 @@ builder
     .Validate(options => !options.Enabled || options.Ttl > TimeSpan.Zero, "Valkey TTL должен быть больше 0")
     .ValidateOnStart();
 
+builder
+    .Services.AddOptions<OutboxOptions>()
+    .Bind(builder.Configuration.GetSection("Outbox"))
+    .Validate(options => options.BatchSize > 0, "Outbox:BatchSize должен быть больше 0")
+    .Validate(options => options.MaxAttempts > 0, "Outbox:MaxAttempts должен быть больше 0")
+    .Validate(options => options.LockTtl > TimeSpan.Zero, "Outbox:LockTtl должен быть больше 0")
+    .Validate(options => options.PollInterval > TimeSpan.Zero, "Outbox:PollInterval должен быть больше 0")
+    .ValidateOnStart();
+
 builder.Services.AddSingleton<ILinksCacheService, ValkeyLinksCacheService>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -63,7 +72,13 @@ builder.Services.AddRateLimiter(options =>
 
         return RateLimitPartition.GetFixedWindowLimiter(
             remoteIp,
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = rateLimitingOptions.PermitLimit, Window = rateLimitingOptions.Window, QueueLimit = rateLimitingOptions.QueueLimit, AutoReplenishment = true }
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = rateLimitingOptions.PermitLimit,
+                Window = rateLimitingOptions.Window,
+                QueueLimit = rateLimitingOptions.QueueLimit,
+                AutoReplenishment = true,
+            }
         );
     });
 });
@@ -81,7 +96,8 @@ switch (scrapperOptions.AccessType)
         builder.Services.AddScoped<IOutboxRepository, SqlOutboxRepository>();
         break;
     case DataAccessType.ORM:
-        builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+        builder.Services.AddDbContext<AppDbContext>(
+            (sp, options) =>
             {
                 var dataSource = sp.GetRequiredService<NpgsqlDataSource>();
                 options.UseNpgsql(dataSource).UseSnakeCaseNamingConvention();
@@ -97,7 +113,14 @@ switch (scrapperOptions.AccessType)
         throw new InvalidOperationException("Неизвестный тип доступа к БД. Укажите 'SQL' или 'ORM' в конфигурации.");
 }
 
-builder.Services.Configure<KafkaOptions>(builder.Configuration.GetSection("Kafka"));
+builder
+    .Services.AddOptions<KafkaOptions>()
+    .Bind(builder.Configuration.GetSection("Kafka"))
+    .Validate(options => Enum.IsDefined(options.MessageFormat), "Kafka:MessageFormat должен быть Json или Avro")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers), "Kafka:BootstrapServers не должен быть пустым")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.TopicName), "Kafka:TopicName не должен быть пустым")
+    .Validate(options => options.MessageSendMaxRetries >= 0, "Kafka:MessageSendMaxRetries должен быть больше или равен 0")
+    .ValidateOnStart();
 switch (scrapperOptions.NotificationType)
 {
     case NotificationTransport.Kafka:
@@ -136,7 +159,8 @@ builder.Services.AddQuartz(q =>
 });
 builder.Services.AddQuartzHostedService(q => q.WaitForJobsToComplete = true);
 builder
-    .Services.AddHttpClient<IGithubClient, GithubClient>((sp, client) =>
+    .Services.AddHttpClient<IGithubClient, GithubClient>(
+        (sp, client) =>
         {
             var githubOptions = sp.GetRequiredService<IOptions<GithubOptions>>().Value;
 
@@ -157,7 +181,8 @@ builder
     .AddConfiguredStandardResilienceHandler(httpResilienceOptions);
 
 builder
-    .Services.AddHttpClient<IBotClient, BotClient>((sp, client) =>
+    .Services.AddHttpClient<IBotClient, BotClient>(
+        (sp, client) =>
         {
             var botOptions = sp.GetRequiredService<IOptions<BotClientOptions>>().Value;
 
@@ -174,7 +199,8 @@ builder
 builder.Services.AddScoped<ILinkUpdateSourceHandler, GithubLinkUpdateSourceHandler>();
 builder.Services.AddScoped<ILinkUpdateSourceHandler, StackOverflowLinkUpdateSourceHandler>();
 builder
-    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>((sp, client) =>
+    .Services.AddHttpClient<IStackOverflowClient, StackOverflowClient>(
+        (sp, client) =>
         {
             var soOptions = sp.GetRequiredService<IOptions<StackOverflowOptions>>().Value;
 
@@ -202,7 +228,10 @@ builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
 builder.Services.AddScoped<ITgChatService, TgChatService>();
 builder.Services.AddScoped<ILinkService, LinkService>();
 builder.Services.AddScoped<ITagService, TagService>();
-builder.Services.AddHostedService<OutboxRelayService>();
+if (scrapperOptions.NotificationType != NotificationTransport.HTTP)
+{
+    builder.Services.AddHostedService<OutboxRelayService>();
+}
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<GlobalExceptionFilter>();
@@ -217,7 +246,5 @@ app.Run();
 
 namespace LinkTracker.Scrapper
 {
-    public class ScrapperApiMarker
-    {
-    }
+    public class ScrapperApiMarker { }
 }

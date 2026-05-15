@@ -24,9 +24,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             entity.Property(e => e.Payload).HasColumnType("jsonb").IsRequired();
 
+            entity.Property(e => e.Attempts).HasDefaultValue(0);
+
             entity.Property(e => e.Error).HasColumnName("error_text");
 
-            entity.HasIndex(e => e.CreatedAt).HasDatabaseName("ix_outbox_unprocessed").HasFilter("processed_at IS NULL");
+            entity.HasIndex(e => e.CreatedAt).HasDatabaseName("ix_outbox_unprocessed").HasFilter("processed_at IS NULL AND failed_at IS NULL");
         });
 
         modelBuilder.Entity<TgChatEntity>(entity =>
@@ -40,6 +42,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(e => e.Url).IsUnique();
 
             entity.HasIndex(e => e.LastCheckedAt).HasDatabaseName("ix_links_last_checked");
+
+            entity.HasIndex(e => e.CheckReservedUntil).HasDatabaseName("ix_links_check_reserved_until");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").ValueGeneratedOnAdd();
         });

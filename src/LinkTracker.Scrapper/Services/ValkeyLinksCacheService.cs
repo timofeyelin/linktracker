@@ -29,7 +29,14 @@ public sealed class ValkeyLinksCacheService : ILinksCacheService, IDisposable
     {
         if (_redisClient.IsValueCreated)
         {
-            _redisClient.Value.Dispose();
+            try
+            {
+                _redisClient.Value.Dispose();
+            }
+            catch (RedisClientException ex)
+            {
+                _logger.LogDebug(ex, "Ошибка при закрытии соединения с Valkey");
+            }
         }
     }
 

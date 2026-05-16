@@ -21,4 +21,7 @@
   <ItemGroup>
     <Folder Include="Contracts\" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\LinkTracker.Messaging\LinkTracker.Messaging.csproj" />
+  </ItemGroup>
 </Project>

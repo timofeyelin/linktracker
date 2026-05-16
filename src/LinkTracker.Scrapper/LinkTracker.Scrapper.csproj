@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\LinkTracker.Messaging\LinkTracker.Messaging.csproj" />
     <ProjectReference Include="..\LinkTracker.Scrapper.Core\LinkTracker.Scrapper.Core.csproj" />
     <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Orm\LinkTracker.Scrapper.DataAccess.Orm.csproj" />
     <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Sql\LinkTracker.Scrapper.DataAccess.Sql.csproj" />

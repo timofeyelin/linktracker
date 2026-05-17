@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using System.Text.Json;
+using System.Globalization;
 using LinkTracker.Scrapper.Core.Abstractions;
 using LinkTracker.Scrapper.Core.DTO;
 
@@ -8,6 +9,7 @@ namespace LinkTracker.Scrapper.Clients;
 public class GithubClient(HttpClient httpClient, ILogger<GithubClient> logger) : IGithubClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+    private static readonly DateTimeOffset MinimumValidSince = DateTimeOffset.UnixEpoch;
 
     public async Task<GithubRepositoryResponse?> GetRepositoryAsync(string url, CancellationToken cancellationToken = default)
     {
@@ -40,7 +42,7 @@ public class GithubClient(HttpClient httpClient, ILogger<GithubClient> logger) :
             return null;
         }
 
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
 
         var result = await response.Content.ReadFromJsonAsync<GithubRepositoryResponse>(JsonOptions, cancellationToken);
 
@@ -72,7 +74,7 @@ public class GithubClient(HttpClient httpClient, ILogger<GithubClient> logger) :
         var owner = segments[0];
         var repo = segments[1];
 
-        var sinceParam = since?.ToString("o") ?? DateTimeOffset.UtcNow.AddDays(-1).ToString("o");
+        var sinceParam = FormatSince(NormalizeSince(since));
         var apiUrl = $"/repos/{owner}/{repo}/issues?state=all&since={Uri.EscapeDataString(sinceParam)}";
         logger.LogDebug("Запрос Issues/PR через GitHub API: {ApiUrl}", apiUrl);
 
@@ -84,12 +86,39 @@ public class GithubClient(HttpClient httpClient, ILogger<GithubClient> logger) :
             return [];
         }
 
-        response.EnsureSuccessStatusCode();
+        await EnsureSuccessAsync(response, cancellationToken);
 
         var issues = await response.Content.ReadFromJsonAsync<List<GithubIssueResponse>>(JsonOptions, cancellationToken) ?? [];
 
         logger.LogInformation("Получено {Count} событий (Issues + PR) для {Owner}/{Repo}", issues.Count, owner, repo);
 
         return issues;
+    }
+
+    private static DateTimeOffset NormalizeSince(DateTimeOffset? since)
+    {
+        if (since is { } value && value > MinimumValidSince)
+        {
+            return value;
+        }
+
+        return DateTimeOffset.UtcNow.AddDays(-1);
+    }
+
+    private static string FormatSince(DateTimeOffset since)
+    {
+        return since.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+    }
+
+    private async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        logger.LogWarning("GitHub API вернул {StatusCode}. Тело ответа: {Body}", (int)response.StatusCode, body);
+        response.EnsureSuccessStatusCode();
     }
 }

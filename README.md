@@ -143,8 +143,10 @@ dotnet test
 docker compose up -d
 
 Compose поднимает PostgreSQL, Liquibase migrations, Kafka cluster из 3 брокеров, Kafka UI, Schema Registry и создаёт топики:
-link-updates (основной топик уведомлений)
-link-updates-dlq (Dead Letter Queue)
+link.raw-updates (Scrapper -> AI Agent)
+link.raw-updates-dlq (AI Agent Dead Letter Queue)
+link.processed-updates (AI Agent -> Bot)
+link.processed-updates-dlq (Bot Dead Letter Queue)
 Топики созданы с partitions=3 и replication-factor=3, чтобы распределять нагрузку между брокерами и сохранять доступность сообщений при падении одного брокера.
 
 ### Нагрузочное тестирование
@@ -156,3 +158,47 @@ Full run:
 .\scripts\run-load-tests.ps1 -Seed -K6Runner docker
 
 Отчет о результатах: docs/load-testing-report.md.
+
+## Домашнее задание №8: AI Agent Service
+
+Для ДЗ 8 используется следующая архитектура:
+
+```text
+Scrapper -> link.raw-updates -> AI Agent -> link.processed-updates -> Bot -> Telegram
+```
+
+Топики:
+
+- `link.raw-updates` - сырые обновления от Scrapper в AI Agent;
+- `link.raw-updates-dlq` - DLQ для ошибок чтения/валидации raw-сообщений;
+- `link.processed-updates` - обработанные обновления от AI Agent в Bot;
+- `link.processed-updates-dlq` - DLQ для ошибок обработки processed-сообщений в Bot.
+
+AI Agent использует Gemini API для суммаризации длинных обновлений. В `src/LinkTracker.AiAgent/appsettings.json` поле для ключа:
+
+```json
+"ApiKey": ""
+```
+
+Для добавления ключа в user-secrets:
+
+```powershell
+cd src/LinkTracker.AiAgent
+dotnet user-secrets init
+dotnet user-secrets set "AiAgent:Summarization:ApiKey" "ВАШ_GEMINI_API_KEY"
+```
+Либо можно использовать переменную окружения:
+
+```powershell
+$env:GEMINI_API_KEY="ВАШ_GEMINI_API_KEY"
+```
+
+Для ДЗ-8 в Scrapper должен быть включен режим:
+
+```json
+"NotificationType": "Kafka"
+```
+
+В режиме `Kafka` Scrapper сразу отправляет обновления в `link.raw-updates`, поэтому AI Agent всегда выполняет фильтрацию и суммаризацию перед отправкой в Bot.
+
+Режим `Fallback` оставлен для совместимости с прошлым ДЗ: Scrapper сначала пробует отправить уведомление напрямую в Bot по HTTP, а Kafka используется только если HTTP-транспорт недоступен. Для ДЗ-8 такой режим нежелателен, потому что успешная HTTP-отправка обходит AI Agent.

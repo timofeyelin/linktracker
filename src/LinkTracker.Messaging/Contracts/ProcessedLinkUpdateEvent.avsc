@@ -1,7 +1,7 @@
-﻿{
+{
   "type": "record",
-  "name": "LinkUpdateEvent",
-  "namespace": "LinkTracker.Contracts",
+  "name": "ProcessedLinkUpdateEvent",
+  "namespace": "LinkTracker.Messaging.Contracts",
   "fields": [
     {
       "name": "id",
@@ -16,7 +16,7 @@
     {
       "name": "description",
       "type": "string",
-      "doc": "Описание изменений"
+      "doc": "Обработанный текст обновления"
     },
     {
       "name": "tgChatIds",
@@ -24,7 +24,13 @@
         "type": "array",
         "items": "long"
       },
-      "doc": "ИД чатов"
+      "doc": "ID чатов"
+    },
+    {
+      "name": "priority",
+      "type": "string",
+      "default": "HIGH",
+      "doc": "Приоритет обновления"
     },
     {
       "name": "eventId",

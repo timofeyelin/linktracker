@@ -36,9 +36,9 @@ public class GithubLinkUpdateSourceHandler(IGithubClient githubClient, ILogger<G
             }
 
             var repositoryName = GetRepositoryName(link.Url);
-            var preview = TextFormatter.Truncate(issue.Body);
+            var body = TextFormatter.Normalize(issue.Body);
             var createdAt = TextFormatter.FormatTimestamp(issue.CreatedAt);
-            var description = $"{eventType} в {repositoryName} от {issue.User.Login}: {issue.Title}\n" + $"Дата: {createdAt}\n" + $"Превью: {preview}";
+            var description = $"{eventType} в {repositoryName} от {issue.User.Login}: {issue.Title}\n" + $"Дата: {createdAt}\n" + $"Текст: {body}";
 
             logger.LogDebug("Новый {Type} в GitHub: {Title} от {Author}", eventType, issue.Title, issue.User.Login);
 
@@ -48,6 +48,7 @@ public class GithubLinkUpdateSourceHandler(IGithubClient githubClient, ILogger<G
                     Id = link.Id,
                     Url = link.Url,
                     Description = description,
+                    Author = issue.User.Login,
                 }
             );
         }

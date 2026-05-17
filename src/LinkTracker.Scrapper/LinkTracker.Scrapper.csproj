@@ -30,7 +30,4 @@
     <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Sql\LinkTracker.Scrapper.DataAccess.Sql.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Contracts\" />
-  </ItemGroup>
 </Project>

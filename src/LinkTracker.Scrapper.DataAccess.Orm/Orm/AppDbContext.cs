@@ -45,6 +45,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
             entity.HasIndex(e => e.CheckReservedUntil).HasDatabaseName("ix_links_check_reserved_until");
 
+            entity.Property(e => e.LastObservedUpdateAt).HasDefaultValueSql("now()").ValueGeneratedOnAdd();
+
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").ValueGeneratedOnAdd();
         });
 

@@ -8,6 +8,13 @@
         "csharpier"
       ],
       "rollForward": false
+    },
+    "apache.avro.tools": {
+      "version": "1.12.1",
+      "commands": [
+        "avrogen"
+      ],
+      "rollForward": false
     }
   }
 }

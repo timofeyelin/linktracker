@@ -19,7 +19,7 @@ public sealed class UpdateProcessor(
         var filterResult = filter.Check(update);
         if (!filterResult.IsAllowed)
         {
-            logger.LogInformation("Raw update {Id} отфильтрован: {Reason}.", update.Id, filterResult.Reason);
+            logger.LogInformation("Raw update {Id} (event {EventId}) отфильтрован: {Reason}.", update.Id, update.EventId, filterResult.Reason);
             return null;
         }
 
@@ -27,7 +27,7 @@ public sealed class UpdateProcessor(
         if (description.Length > _summarizationThreshold)
         {
             description = await summarizer.SummarizeAsync(description, cancellationToken);
-            logger.LogInformation("Raw update {Id} суммаризирован. Было символов: {OriginalLength}, стало: {SummaryLength}.", update.Id, update.Description.Length, description.Length);
+            logger.LogInformation("Raw update {Id} (event {EventId}) суммаризирован. Было символов: {OriginalLength}, стало: {SummaryLength}.", update.Id, update.EventId, update.Description.Length, description.Length);
         }
 
         return new ProcessedLinkUpdateEvent

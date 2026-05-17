@@ -31,6 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\LinkTracker.AiAgent\LinkTracker.AiAgent.csproj" />
     <ProjectReference Include="..\LinkTracker.Bot\LinkTracker.Bot.csproj" />
     <ProjectReference Include="..\LinkTracker.Scrapper\LinkTracker.Scrapper.csproj">
       <Aliases>global,ScrapperApp</Aliases>

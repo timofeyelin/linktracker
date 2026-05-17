@@ -1,6 +1,9 @@
+using Confluent.SchemaRegistry;
 using LinkTracker.AiAgent.Abstractions;
 using LinkTracker.AiAgent.Options;
 using LinkTracker.AiAgent.Services;
+using LinkTracker.Messaging.Contracts;
+using Microsoft.Extensions.Options;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -28,6 +31,13 @@ builder.Services.AddSingleton<IUpdateFilter, UpdateFilter>();
 builder.Services.AddSingleton<IUpdateValidator, RawUpdateValidator>();
 builder.Services.AddSingleton<IUpdateSummarizer, GeminiUpdateSummarizer>();
 builder.Services.AddSingleton<IUpdateProcessor, UpdateProcessor>();
+builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
+{
+    var kafkaOptions = sp.GetRequiredService<IOptions<KafkaOptions>>().Value;
+    var registryUrl = kafkaOptions.SchemaRegistryUrl ?? KafkaDefaults.SchemaRegistryUrl;
+    var config = new SchemaRegistryConfig { Url = registryUrl };
+    return new CachedSchemaRegistryClient(config);
+});
 builder.Services.AddSingleton<KafkaUpdateProducer>();
 builder.Services.AddSingleton<IProcessedUpdateProducer>(sp => sp.GetRequiredService<KafkaUpdateProducer>());
 builder.Services.AddSingleton<IDeadLetterProducer>(sp => sp.GetRequiredService<KafkaUpdateProducer>());

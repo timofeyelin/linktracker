@@ -1,7 +1,7 @@
-﻿{
+{
   "type": "record",
-  "name": "LinkUpdateEvent",
-  "namespace": "LinkTracker.Contracts",
+  "name": "RawLinkUpdateEvent",
+  "namespace": "LinkTracker.Messaging.Contracts",
   "fields": [
     {
       "name": "id",
@@ -16,7 +16,12 @@
     {
       "name": "description",
       "type": "string",
-      "doc": "Описание изменений"
+      "doc": "Полный текст обновления"
+    },
+    {
+      "name": "author",
+      "type": "string",
+      "doc": "Автор обновления"
     },
     {
       "name": "tgChatIds",
@@ -24,7 +29,7 @@
         "type": "array",
         "items": "long"
       },
-      "doc": "ИД чатов"
+      "doc": "ID чатов"
     },
     {
       "name": "eventId",

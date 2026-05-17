@@ -121,8 +121,10 @@ services:
       entrypoint: [ "/bin/sh", "-c" ]
       command: |
         "
-        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link-updates --partitions 3 --replication-factor 3
-        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link-updates-dlq --partitions 3 --replication-factor 3
+        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link.raw-updates --partitions 3 --replication-factor 3
+        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link.raw-updates-dlq --partitions 3 --replication-factor 3
+        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link.processed-updates --partitions 3 --replication-factor 3
+        kafka-topics --bootstrap-server kafka-1:29092 --create --if-not-exists --topic link.processed-updates-dlq --partitions 3 --replication-factor 3
         echo 'Topics created successfully'
         "
 

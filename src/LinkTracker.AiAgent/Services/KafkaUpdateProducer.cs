@@ -1,6 +1,7 @@
 using System.Text;
-using System.Text.Json;
 using Confluent.Kafka;
+using Confluent.SchemaRegistry;
+using Confluent.SchemaRegistry.Serdes;
 using LinkTracker.AiAgent.Abstractions;
 using LinkTracker.AiAgent.Options;
 using LinkTracker.Messaging.Contracts;
@@ -10,13 +11,13 @@ namespace LinkTracker.AiAgent.Services;
 
 public sealed class KafkaUpdateProducer : IProcessedUpdateProducer, IDeadLetterProducer, IDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
-    private readonly IProducer<string, string> _producer;
-    private readonly KafkaOptions _options;
+    private readonly IProducer<string, string> _dlqProducer;
     private readonly ILogger<KafkaUpdateProducer> _logger;
+    private readonly KafkaOptions _options;
+    private readonly IProducer<string, ProcessedLinkUpdateEvent> _processedProducer;
+    private bool _disposed;
 
-    public KafkaUpdateProducer(IOptions<KafkaOptions> options, ILogger<KafkaUpdateProducer> logger)
+    public KafkaUpdateProducer(IOptions<KafkaOptions> options, ISchemaRegistryClient schemaRegistry, ILogger<KafkaUpdateProducer> logger)
     {
         _options = options.Value;
         _logger = logger;
@@ -29,37 +30,47 @@ public sealed class KafkaUpdateProducer : IProcessedUpdateProducer, IDeadLetterP
             MessageSendMaxRetries = Math.Max(0, _options.MessageSendMaxRetries),
         };
 
-        _producer = new ProducerBuilder<string, string>(producerConfig).Build();
+        var serializerConfig = new AvroSerializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
+        _processedProducer = new ProducerBuilder<string, ProcessedLinkUpdateEvent>(producerConfig).SetValueSerializer(new AvroSerializer<ProcessedLinkUpdateEvent>(schemaRegistry, serializerConfig)).Build();
+        _dlqProducer = new ProducerBuilder<string, string>(producerConfig).Build();
     }
 
     public void Dispose()
     {
-        _producer.Flush(TimeSpan.FromSeconds(10));
-        _producer.Dispose();
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+
+        TryFlush(_processedProducer);
+        TryFlush(_dlqProducer);
+        _processedProducer.Dispose();
+        _dlqProducer.Dispose();
     }
 
     public async Task SendAsync(ProcessedLinkUpdateEvent update, Headers? originalHeaders, CancellationToken cancellationToken)
     {
-        var payload = JsonSerializer.Serialize(update, JsonOptions);
-        var message = new Message<string, string>
+        var message = new Message<string, ProcessedLinkUpdateEvent>
         {
             Key = update.Id.ToString(),
-            Value = payload,
+            Value = update,
             Headers = CopyHeaders(originalHeaders),
         };
 
-        await _producer.ProduceAsync(_options.ProcessedTopicName, message, cancellationToken);
-        _logger.LogInformation("Processed update {Id} отправлен в Kafka topic {Topic}.", update.Id, _options.ProcessedTopicName);
+        await _processedProducer.ProduceAsync(_options.ProcessedTopicName, message, cancellationToken);
+        _logger.LogInformation("Processed update {Id} (event {EventId}) отправлен в Kafka topic {Topic}.", update.Id, update.EventId, _options.ProcessedTopicName);
     }
 
     public async Task SendAsync(string key, string payload, Headers? originalHeaders, string reason, string? errorMessage, CancellationToken cancellationToken)
     {
         var headers = CopyHeaders(originalHeaders);
-        headers.Add("x-dead-letter-reason", Encoding.UTF8.GetBytes(reason));
+        headers.Add(DeadLetterHeaders.Reason, Encoding.UTF8.GetBytes(reason));
 
         if (!string.IsNullOrWhiteSpace(errorMessage))
         {
-            headers.Add("x-dead-letter-error", Encoding.UTF8.GetBytes(errorMessage));
+            headers.Add(DeadLetterHeaders.Error, Encoding.UTF8.GetBytes(errorMessage));
         }
 
         var message = new Message<string, string>
@@ -69,7 +80,7 @@ public sealed class KafkaUpdateProducer : IProcessedUpdateProducer, IDeadLetterP
             Headers = headers,
         };
 
-        await _producer.ProduceAsync(_options.DlqTopicName, message, cancellationToken);
+        await _dlqProducer.ProduceAsync(_options.DlqTopicName, message, cancellationToken);
         _logger.LogInformation("Raw update {Key} отправлен в DLQ topic {Topic}. Причина: {Reason}.", key, _options.DlqTopicName, reason);
     }
 
@@ -93,10 +104,21 @@ public sealed class KafkaUpdateProducer : IProcessedUpdateProducer, IDeadLetterP
     {
         return value.Trim().ToLowerInvariant() switch
         {
-            "all" or "-1" => Acks.All,
-            "leader" or "1" => Acks.Leader,
-            "none" or "0" => Acks.None,
+            KafkaAcks.All or KafkaAcks.AllCode => Acks.All,
+            KafkaAcks.Leader or KafkaAcks.LeaderCode => Acks.Leader,
+            KafkaAcks.None or KafkaAcks.NoneCode => Acks.None,
             _ => Acks.All,
         };
+    }
+
+    private static void TryFlush<TKey, TValue>(IProducer<TKey, TValue> producer)
+    {
+        try
+        {
+            producer.Flush(TimeSpan.FromSeconds(10));
+        }
+        catch (ObjectDisposedException)
+        {
+        }
     }
 }

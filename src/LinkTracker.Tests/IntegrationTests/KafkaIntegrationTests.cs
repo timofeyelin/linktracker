@@ -1,54 +1,32 @@
-extern alias ScrapperApp;
 using System.Text;
-using System.Text.Json;
 using Confluent.Kafka;
 using Confluent.Kafka.Admin;
+using Confluent.Kafka.SyncOverAsync;
 using Confluent.SchemaRegistry;
-using LinkTracker.Bot;
-using LinkTracker.Bot.Services;
-using LinkTracker.Scrapper;
-using LinkTracker.Scrapper.Core.Abstractions;
-using LinkTracker.Scrapper.Core.Domain;
-using LinkTracker.Scrapper.Core.DTO;
-using LinkTracker.Scrapper.Core.Enums;
-using LinkTracker.Scrapper.DataAccess.Orm.Orm;
+using Confluent.SchemaRegistry.Serdes;
+using LinkTracker.AiAgent.Abstractions;
+using LinkTracker.AiAgent.Options;
+using LinkTracker.AiAgent.Services;
+using LinkTracker.Messaging.Contracts;
 using LinkTracker.Scrapper.Services;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
-using ScrapperApp::LinkTracker.Contracts;
-using Telegram.Bot;
 using Testcontainers.Kafka;
-using Testcontainers.PostgreSql;
+using Schema = Confluent.SchemaRegistry.Schema;
 
 namespace LinkTracker.Tests.IntegrationTests;
 
 public class KafkaTestFixture : IAsyncLifetime
 {
-    private PostgreSqlContainer? _dbContainer;
     private KafkaContainer? _kafkaContainer;
-
-    public PostgreSqlContainer DbContainer => _dbContainer ?? throw new InvalidOperationException("DbContainer is not initialized.");
 
     public KafkaContainer KafkaContainer => _kafkaContainer ?? throw new InvalidOperationException("KafkaContainer is not initialized.");
 
     public async Task InitializeAsync()
     {
-        _dbContainer = new PostgreSqlBuilder(TestContainerImages.Postgres).WithDatabase("scrapper_test_db").WithUsername("postgres").WithPassword("postgres").Build();
-
         _kafkaContainer = new KafkaBuilder(TestContainerImages.Kafka).Build();
-
-        await Task.WhenAll(_dbContainer.StartAsync(), _kafkaContainer.StartAsync());
-
-        var optionsBuilder = new DbContextOptionsBuilder<AppDbContext>();
-        optionsBuilder.UseNpgsql(_dbContainer.GetConnectionString()).UseSnakeCaseNamingConvention();
-
-        await using var dbContext = new AppDbContext(optionsBuilder.Options);
-        await dbContext.Database.EnsureCreatedAsync();
+        await _kafkaContainer.StartAsync();
     }
 
     public async Task DisposeAsync()
@@ -56,11 +34,6 @@ public class KafkaTestFixture : IAsyncLifetime
         if (_kafkaContainer is not null)
         {
             await _kafkaContainer.DisposeAsync();
-        }
-
-        if (_dbContainer is not null)
-        {
-            await _dbContainer.DisposeAsync();
         }
     }
 }
@@ -70,321 +43,314 @@ public class KafkaTestFixture : IAsyncLifetime
 [Collection("Kafka_Integration_Tests")]
 public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<KafkaTestFixture>, IAsyncLifetime
 {
-    private WebApplicationFactory<BotApiMarker>? _botFactory;
-
     private IConsumer<string, string>? _dlqConsumer;
     private string _dlqTopicName = null!;
-    private ISchemaRegistryClient _mockRegistry = null!;
-    private WebApplicationFactory<ScrapperApiMarker>? _scrapperFactory;
-    private string _topicName = null!;
-
-    private WebApplicationFactory<BotApiMarker> BotFactory => _botFactory ?? throw new InvalidOperationException("Bot test factory is not initialized.");
+    private KafkaRawUpdateConsumerService? _service;
+    private IProducer<string, RawLinkUpdateEvent>? _rawProducer;
+    private IConsumer<string, ProcessedLinkUpdateEvent>? _processedConsumer;
+    private string _processedTopicName = null!;
+    private string _rawTopicName = null!;
+    private ISchemaRegistryClient _schemaRegistry = null!;
+    private KafkaUpdateProducer? _updateProducer;
 
     private IConsumer<string, string> DlqConsumer => _dlqConsumer ?? throw new InvalidOperationException("DLQ consumer is not initialized.");
 
-    private WebApplicationFactory<ScrapperApiMarker> ScrapperFactory => _scrapperFactory ?? throw new InvalidOperationException("Scrapper test factory is not initialized.");
+    private IConsumer<string, ProcessedLinkUpdateEvent> ProcessedConsumer => _processedConsumer ?? throw new InvalidOperationException("Processed consumer is not initialized.");
+
+    private IProducer<string, RawLinkUpdateEvent> RawProducer => _rawProducer ?? throw new InvalidOperationException("Raw producer is not initialized.");
 
     public async Task InitializeAsync()
     {
-        _topicName = $"link-updates-{Guid.NewGuid():N}";
-        _dlqTopicName = $"{_topicName}-dlq";
+        var testId = Guid.NewGuid().ToString("N");
+        _rawTopicName = $"{KafkaTopicNames.RawUpdates}-{testId}";
+        _processedTopicName = $"{KafkaTopicNames.ProcessedUpdates}-{testId}";
+        _dlqTopicName = $"{KafkaTopicNames.RawUpdatesDlq}-{testId}";
+        _schemaRegistry = CreateSchemaRegistryMock();
 
-        _mockRegistry = Substitute.For<ISchemaRegistryClient>();
-        var schemaString = LinkUpdateEvent._SCHEMA.ToString();
-        var schema = new Schema(schemaString, [], SchemaType.Avro);
+        await CreateTopicsAsync(_rawTopicName, _processedTopicName, _dlqTopicName);
 
-        _mockRegistry.RegisterSchemaAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>()).Returns(Task.FromResult(1));
-        _mockRegistry.GetSchemaIdAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>()).Returns(Task.FromResult(1));
-        _mockRegistry.RegisterSchemaWithResponseAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>()).Returns(ci => Task.FromResult(new RegisteredSchema(ci.ArgAt<string>(0), 1, 1, schemaString, SchemaType.Avro, new List<SchemaReference>())));
-        _mockRegistry.LookupSchemaAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(ci => Task.FromResult(new RegisteredSchema(ci.ArgAt<string>(0), 1, 1, schemaString, SchemaType.Avro, new List<SchemaReference>())));
-        _mockRegistry.GetSchemaAsync(Arg.Any<int>(), Arg.Any<string>()).Returns(Task.FromResult(schema));
-        _mockRegistry.GetSchemaBySubjectAndIdAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<string>()).Returns(Task.FromResult(schema));
-        _mockRegistry.GetLatestSchemaAsync(Arg.Any<string>()).Returns(ci => Task.FromResult(new RegisteredSchema(ci.ArgAt<string>(0), 1, 1, schemaString, SchemaType.Avro, new List<SchemaReference>())));
-        _mockRegistry.MaxCachedSchemas.Returns(1000);
-
-        using (var adminClient = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress() }).Build())
-        {
-            await adminClient.CreateTopicsAsync([
-                new TopicSpecification
-                {
-                    Name = _topicName,
-                    NumPartitions = 1,
-                    ReplicationFactor = 1,
-                },
-                new TopicSpecification
-                {
-                    Name = _dlqTopicName,
-                    NumPartitions = 1,
-                    ReplicationFactor = 1,
-                },
-            ]);
-        }
-
-        _scrapperFactory = new WebApplicationFactory<ScrapperApiMarker>().WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("ConnectionStrings:DefaultConnection", fixture.DbContainer.GetConnectionString());
-            builder.UseSetting("access-type", "ORM");
-            builder.UseSetting("NotificationType", "Kafka");
-            builder.UseSetting("Kafka:BootstrapServers", fixture.KafkaContainer.GetBootstrapAddress());
-            builder.UseSetting("Kafka:SchemaRegistryUrl", "http://localhost:8082");
-            builder.UseSetting("Kafka:MessageFormat", "Json");
-            builder.UseSetting("Kafka:TopicName", _topicName);
-
-            builder.ConfigureTestServices(services =>
-            {
-                services.AddSingleton<ISchemaRegistryClient>(_mockRegistry);
-                var hostServices = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();
-                foreach (var descriptor in hostServices.Where(d => d.ImplementationType != typeof(OutboxRelayService)))
-                {
-                    services.Remove(descriptor);
-                }
-            });
-        });
-
-        _dlqConsumer = new ConsumerBuilder<string, string>(
-            new ConsumerConfig
+        var kafkaOptions = Options.Create(
+            new KafkaOptions
             {
                 BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(),
-                GroupId = $"dlq-test-group-{Guid.NewGuid()}",
-                AutoOffsetReset = AutoOffsetReset.Earliest,
+                GroupId = $"ai-agent-test-group-{testId}",
+                RawTopicName = _rawTopicName,
+                ProcessedTopicName = _processedTopicName,
+                DlqTopicName = _dlqTopicName,
+                MaxRetryCount = 1,
+                Acks = KafkaAcks.All,
+                MessageSendMaxRetries = 1,
+                EnableIdempotence = true,
             }
-        ).Build();
+        );
+
+        var aiAgentOptions = Options.Create(
+            new AiAgentOptions
+            {
+                Filtering = new FilteringOptions
+                {
+                    StopWords = ["spam"],
+                    ExcludedAuthors = ["bot-user"],
+                    MinLength = 5,
+                },
+                Summarization = new SummarizationOptions
+                {
+                    Threshold = 500,
+                    Model = "test-model",
+                },
+            }
+        );
+
+        var summarizer = Substitute.For<IUpdateSummarizer>();
+        summarizer.SummarizeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult("Сокращенный текст"));
+
+        var processor = new UpdateProcessor(new UpdateFilter(aiAgentOptions), summarizer, aiAgentOptions, NullLogger<UpdateProcessor>.Instance);
+        _updateProducer = new KafkaUpdateProducer(kafkaOptions, _schemaRegistry, NullLogger<KafkaUpdateProducer>.Instance);
+        _service = new KafkaRawUpdateConsumerService(
+            kafkaOptions,
+            new RawUpdateValidator(),
+            processor,
+            _updateProducer,
+            _updateProducer,
+            _schemaRegistry,
+            NullLogger<KafkaRawUpdateConsumerService>.Instance
+        );
+
+        _rawProducer = CreateRawProducer();
+        _processedConsumer = CreateProcessedConsumer(testId);
+        _dlqConsumer = CreateDlqConsumer(testId);
+
+        ProcessedConsumer.Subscribe(_processedTopicName);
         DlqConsumer.Subscribe(_dlqTopicName);
+
+        await _service.StartAsync(CancellationToken.None);
     }
 
     public async Task DisposeAsync()
     {
+        if (_service is not null)
+        {
+            await _service.StopAsync(CancellationToken.None);
+            _service.Dispose();
+        }
+
+        _rawProducer?.Flush(TimeSpan.FromSeconds(5));
+        _rawProducer?.Dispose();
+        _processedConsumer?.Close();
+        _processedConsumer?.Dispose();
         _dlqConsumer?.Close();
         _dlqConsumer?.Dispose();
-        if (_scrapperFactory != null)
-        {
-            await _scrapperFactory.DisposeAsync();
-        }
-
-        if (_botFactory != null)
-        {
-            await _botFactory.DisposeAsync();
-        }
-    }
-
-    private WebApplicationFactory<BotApiMarker> CreateBotFactory(Action<IServiceCollection>? configureServices = null)
-    {
-        return new WebApplicationFactory<BotApiMarker>().WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("NotificationType", "Kafka");
-            builder.UseSetting("Kafka:BootstrapServers", fixture.KafkaContainer.GetBootstrapAddress());
-            builder.UseSetting("Kafka:SchemaRegistryUrl", "http://localhost:8082");
-            builder.UseSetting("Kafka:MessageFormat", "Json");
-            builder.UseSetting("Kafka:GroupId", $"bot-test-group-{Guid.NewGuid()}");
-            builder.UseSetting("Kafka:TopicName", _topicName);
-            builder.UseSetting("Kafka:DlqTopicName", _dlqTopicName);
-            builder.UseSetting("Kafka:MaxRetryCount", "1");
-
-            builder.ConfigureTestServices(services =>
-            {
-                services.AddSingleton<ISchemaRegistryClient>(_mockRegistry);
-                var hosts = services.Where(d => d.ServiceType == typeof(IHostedService)).ToList();
-                foreach (var h in hosts.Where(h => h.ImplementationType?.Name == "BotPollingService" || h.ImplementationType?.Name == "NotificationSenderService"))
-                {
-                    services.Remove(h);
-                }
-
-                services.AddSingleton(Substitute.For<ITelegramBotClient>());
-                configureServices?.Invoke(services);
-            });
-        });
+        _updateProducer?.Dispose();
     }
 
     [Fact]
-    public async Task Test1_E2EHappyPath_ScrapperToBot()
+    public async Task RawTopic_WhenScrapperPublishesValidAvroMessage_ShouldPublishProcessedUpdate()
     {
-        _botFactory = CreateBotFactory();
-        BotFactory.CreateClient();
-
-        using var scrapperScope = ScrapperFactory.Services.CreateScope();
-        var outboxRepo = scrapperScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
-        var dbContext = scrapperScope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var testEvent = new LinkUpdate
-        {
-            Id = 1,
-            Url = "https://test.com",
-            Description = "Test update",
-            ChatIds = new[] { 1L },
-        };
-        var messageId = Guid.NewGuid();
-
-        await outboxRepo.AddAsync(
-            new OutboxMessage
-            {
-                Id = messageId,
-                EventType = OutboxEventType.LinkUpdate,
-                Payload = JsonSerializer.Serialize(testEvent),
-                CreatedAt = DateTime.UtcNow,
-            }
-        );
-        await dbContext.SaveChangesAsync();
-
-        var botQueue = BotFactory.Services.GetRequiredService<NotificationQueue>();
-        var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-
-        var received = await botQueue.Reader.ReadAsync(cancellation.Token);
-
-        Assert.Equal(1L, received.ChatId);
-        Assert.Contains("https://test.com", received.MessageText);
-    }
-
-    [Fact]
-    public async Task Test2_TransactionalOutbox_RollbackShouldNotSendToKafka()
-    {
-        using var scrapperScope = ScrapperFactory.Services.CreateScope();
-        var dbContext = scrapperScope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var outboxRepo = scrapperScope.ServiceProvider.GetRequiredService<IOutboxRepository>();
-
-        var messageId = Guid.NewGuid();
-        var tx = await dbContext.Database.BeginTransactionAsync();
-        await outboxRepo.AddAsync(
-            new OutboxMessage
-            {
-                Id = messageId,
-                EventType = OutboxEventType.LinkUpdate,
-                Payload = "{\"Id\":2,\"Url\":\"tx-fail\",\"Description\":\"Test\",\"ChatIds\":[2]}",
-                CreatedAt = DateTime.UtcNow,
-            }
-        );
-        await dbContext.SaveChangesAsync();
-        await tx.RollbackAsync();
-
-        dbContext.ChangeTracker.Clear();
-
-        var msg = await dbContext.OutboxMessages.FindAsync(messageId);
-        Assert.Null(msg);
-    }
-
-    [Fact]
-    public async Task Test3_IdempotentConsumer_DuplicateMessagesIgnored()
-    {
-        _botFactory = CreateBotFactory();
-        BotFactory.CreateClient();
-        var botQueue = BotFactory.Services.GetRequiredService<NotificationQueue>();
-
-        using var scrapperScope = ScrapperFactory.Services.CreateScope();
-        var messageSender = scrapperScope.ServiceProvider.GetRequiredService<IMessageSender>();
-
-        var update = new LinkUpdate
-        {
-            Id = 3L,
-            Url = "idempotent",
-            Description = "duplicate msg",
-            ChatIds = [3L],
-        };
-
         var eventId = Guid.NewGuid();
-        await messageSender.SendAsync(update, eventId);
-        await messageSender.SendAsync(update, eventId);
-
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        var receivedCount = 0;
-        try
+        var scrapperUpdate = new LinkTracker.Scrapper.Core.DTO.LinkUpdate
         {
-            while (await botQueue.Reader.WaitToReadAsync(cts.Token))
-            {
-                await botQueue.Reader.ReadAsync(cts.Token);
-                receivedCount++;
-                if (receivedCount >= 2)
-                {
-                    break;
-                }
-            }
-        }
-        catch (OperationCanceledException) { }
+            Id = 12345,
+            Url = "https://github.com/test/repo",
+            Description = "Валидное обновление без стоп-слов",
+            Author = "real-user",
+            ChatIds = [111L, 222L],
+            EventId = eventId,
+        };
 
-        Assert.Equal(1, receivedCount);
+        using var scrapperSender = new KafkaMessageSender(
+            Options.Create(
+                new LinkTracker.Scrapper.Options.KafkaOptions
+                {
+                    BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(),
+                    TopicName = _rawTopicName,
+                    Acks = KafkaAcks.All,
+                    MessageSendMaxRetries = 1,
+                    EnableIdempotence = true,
+                }
+            ),
+            _schemaRegistry
+        );
+
+        await scrapperSender.SendAsync(scrapperUpdate, eventId);
+
+        var processed = ConsumeProcessedUpdate();
+
+        Assert.Equal(scrapperUpdate.Id, processed.Message.Value.Id);
+        Assert.Equal(scrapperUpdate.Url, processed.Message.Value.Url);
+        Assert.Equal(scrapperUpdate.Description, processed.Message.Value.Description);
+        Assert.Equal(scrapperUpdate.ChatIds, processed.Message.Value.TgChatIds);
+        Assert.Equal(UpdatePriorities.High, processed.Message.Value.Priority);
+        Assert.Equal(eventId, processed.Message.Value.EventId);
     }
 
     [Fact]
-    public async Task Test4_DeadLetterQueue_RetriesAndValidation()
+    public async Task RawTopic_WhenMessageValueIsNull_ShouldSendMessageToDlq()
     {
-        var mockQueue = Substitute.For<NotificationQueue>();
-        mockQueue.EnqueueAsync(Arg.Any<NotificationMessage>(), Arg.Any<CancellationToken>()).Throws(new Exception("Business Error"));
-
-        _botFactory = CreateBotFactory(services => services.AddSingleton(mockQueue));
-        BotFactory.CreateClient();
-
-        using var scrapperScope = ScrapperFactory.Services.CreateScope();
-        var messageSender = scrapperScope.ServiceProvider.GetRequiredService<IMessageSender>();
-
-        var invalidUpdate = new LinkUpdate
-        {
-            Id = 4L,
-            Url = "",
-            Description = "Validation Failed",
-            ChatIds = [4L],
-        };
-        await messageSender.SendAsync(invalidUpdate, Guid.NewGuid());
-
-        var validUpdate = new LinkUpdate
-        {
-            Id = 5L,
-            Url = "business",
-            Description = "Business Fail",
-            ChatIds = [5L],
-        };
-        await messageSender.SendAsync(validUpdate, Guid.NewGuid());
-
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        var dlqMessages = new List<ConsumeResult<string, string>>();
-        while (dlqMessages.Count < 2)
-        {
-            try
+        await RawProducer.ProduceAsync(
+            _rawTopicName,
+            new Message<string, RawLinkUpdateEvent>
             {
-                var result = DlqConsumer.Consume(cts.Token);
-                if (result != null)
-                {
-                    dlqMessages.Add(result);
-                }
+                Key = "null-value",
+                Value = null!,
             }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-        }
+        );
 
-        Assert.Equal(2, dlqMessages.Count);
-        Assert.Contains(dlqMessages, m => m.Message.Key == "4");
-        Assert.Contains(dlqMessages, m => m.Message.Key == "5");
+        var dlqMessage = ConsumeDlqMessage("null-value");
+
+        Assert.Equal("null-value", dlqMessage.Message.Key);
+        Assert.Equal(DeadLetterReasons.ValidationError, ReadHeader(dlqMessage.Message.Headers, DeadLetterHeaders.Reason));
+        Assert.Equal(DeadLetterPayloads.Null, dlqMessage.Message.Value);
     }
 
     [Fact]
-    public async Task Test5_DeadLetterQueue_DeserializationError()
+    public async Task RawTopic_WhenMessageHasInvalidFormat_ShouldSendMessageToDlq()
     {
-        _botFactory = CreateBotFactory();
-        BotFactory.CreateClient();
+        using var invalidProducer = new ProducerBuilder<string, string>(new ProducerConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress() }).Build();
 
-        using var producer = new ProducerBuilder<string, string>(new ProducerConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress() }).Build();
-
-        await producer.ProduceAsync(_topicName, new Message<string, string> { Key = "bad-json", Value = "not a json payload" });
-
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        ConsumeResult<string, string>? dlqMessage = null;
-
-        while (dlqMessage == null)
-        {
-            try
+        await invalidProducer.ProduceAsync(
+            _rawTopicName,
+            new Message<string, string>
             {
-                var result = DlqConsumer.Consume(cts.Token);
-                if (result?.Message.Key == "bad-json")
-                {
-                    dlqMessage = result;
-                }
+                Key = "bad-avro",
+                Value = "not an avro payload",
             }
-            catch (OperationCanceledException)
+        );
+
+        var dlqMessage = ConsumeDlqMessage("bad-avro");
+
+        Assert.Equal("bad-avro", dlqMessage.Message.Key);
+        Assert.Equal(DeadLetterReasons.DeserializationError, ReadHeader(dlqMessage.Message.Headers, DeadLetterHeaders.Reason));
+        Assert.False(string.IsNullOrWhiteSpace(dlqMessage.Message.Value));
+    }
+
+    private async Task CreateTopicsAsync(params string[] topicNames)
+    {
+        using var adminClient = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress() }).Build();
+
+        await adminClient.CreateTopicsAsync(
+            topicNames.Select(topic => new TopicSpecification
             {
-                break;
+                Name = topic,
+                NumPartitions = 1,
+                ReplicationFactor = 1,
+            })
+        );
+    }
+
+    private IProducer<string, RawLinkUpdateEvent> CreateRawProducer()
+    {
+        var producerConfig = new ProducerConfig
+        {
+            BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(),
+            Acks = Acks.All,
+            EnableIdempotence = true,
+            MessageSendMaxRetries = 1,
+        };
+        var serializerConfig = new AvroSerializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
+
+        return new ProducerBuilder<string, RawLinkUpdateEvent>(producerConfig)
+            .SetValueSerializer(new AvroSerializer<RawLinkUpdateEvent>(_schemaRegistry, serializerConfig))
+            .Build();
+    }
+
+    private IConsumer<string, ProcessedLinkUpdateEvent> CreateProcessedConsumer(string testId)
+    {
+        var consumerConfig = new ConsumerConfig
+        {
+            BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(),
+            GroupId = $"processed-test-group-{testId}",
+            AutoOffsetReset = AutoOffsetReset.Earliest,
+        };
+        var deserializerConfig = new AvroDeserializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
+
+        return new ConsumerBuilder<string, ProcessedLinkUpdateEvent>(consumerConfig)
+            .SetValueDeserializer(new AvroDeserializer<ProcessedLinkUpdateEvent>(_schemaRegistry, deserializerConfig).AsSyncOverAsync())
+            .Build();
+    }
+
+    private IConsumer<string, string> CreateDlqConsumer(string testId)
+    {
+        return new ConsumerBuilder<string, string>(
+            new ConsumerConfig
+            {
+                BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress(),
+                GroupId = $"raw-dlq-test-group-{testId}",
+                AutoOffsetReset = AutoOffsetReset.Earliest,
+            }
+        ).Build();
+    }
+
+    private ConsumeResult<string, ProcessedLinkUpdateEvent> ConsumeProcessedUpdate()
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        while (true)
+        {
+            var result = ProcessedConsumer.Consume(cts.Token);
+            if (result?.Message?.Value != null)
+            {
+                return result;
             }
         }
+    }
 
-        Assert.NotNull(dlqMessage);
-        Assert.Contains(dlqMessage.Message.Headers, h => h.Key == "x-dead-letter-reason" && Encoding.UTF8.GetString(h.GetValueBytes()) == "Deserialization Error");
+    private ConsumeResult<string, string> ConsumeDlqMessage(string key)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        while (true)
+        {
+            var result = DlqConsumer.Consume(cts.Token);
+            if (result?.Message?.Key == key)
+            {
+                return result;
+            }
+        }
+    }
+
+    private static string? ReadHeader(Headers headers, string key)
+    {
+        return headers.TryGetLastBytes(key, out var value) ? Encoding.UTF8.GetString(value) : null;
+    }
+
+    private static ISchemaRegistryClient CreateSchemaRegistryMock()
+    {
+        var registry = Substitute.For<ISchemaRegistryClient>();
+        var rawSchemaString = RawLinkUpdateEvent._SCHEMA.ToString();
+        var processedSchemaString = ProcessedLinkUpdateEvent._SCHEMA.ToString();
+        var rawSchema = new Schema(rawSchemaString, [], SchemaType.Avro);
+        var processedSchema = new Schema(processedSchemaString, [], SchemaType.Avro);
+        var rawRegisteredSchema = new RegisteredSchema("raw-value", 1, 1, rawSchemaString, SchemaType.Avro, []);
+        var processedRegisteredSchema = new RegisteredSchema("processed-value", 2, 1, processedSchemaString, SchemaType.Avro, []);
+
+        registry.MaxCachedSchemas.Returns(1000);
+#pragma warning disable CS0618
+        registry.RegisterSchemaAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetSchemaId(call.ArgAt<string>(1))));
+        registry.GetSchemaIdAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetSchemaId(call.ArgAt<string>(1))));
+#pragma warning restore CS0618
+        registry.RegisterSchemaAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetSchemaId(call.ArgAt<Schema>(1).SchemaString)));
+        registry.GetSchemaIdAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetSchemaId(call.ArgAt<Schema>(1).SchemaString)));
+        registry.RegisterSchemaWithResponseAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetRegisteredSchema(call.ArgAt<string>(0), call.ArgAt<Schema>(1).SchemaString)));
+        registry.LookupSchemaAsync(Arg.Any<string>(), Arg.Any<Schema>(), Arg.Any<bool>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetRegisteredSchema(call.ArgAt<string>(0), call.ArgAt<Schema>(1).SchemaString)));
+        registry.GetSchemaAsync(1, Arg.Any<string>()).Returns(Task.FromResult(rawSchema));
+        registry.GetSchemaAsync(2, Arg.Any<string>()).Returns(Task.FromResult(processedSchema));
+        registry.GetSchemaBySubjectAndIdAsync(Arg.Any<string>(), 1, Arg.Any<string>()).Returns(Task.FromResult(rawSchema));
+        registry.GetSchemaBySubjectAndIdAsync(Arg.Any<string>(), 2, Arg.Any<string>()).Returns(Task.FromResult(processedSchema));
+        registry.GetLatestSchemaAsync(Arg.Any<string>()).Returns(call => Task.FromResult(GetRegisteredSchema(call.ArgAt<string>(0), call.ArgAt<string>(0))));
+        registry.GetRegisteredSchemaAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<bool>()).Returns(call => Task.FromResult(GetRegisteredSchema(call.ArgAt<string>(0), call.ArgAt<string>(0))));
+
+        return registry;
+
+        int GetSchemaId(string schema)
+        {
+            return schema.Contains(nameof(RawLinkUpdateEvent), StringComparison.Ordinal) ? 1 : 2;
+        }
+
+        RegisteredSchema GetRegisteredSchema(string subject, string schema)
+        {
+            return schema.Contains(nameof(RawLinkUpdateEvent), StringComparison.Ordinal) || subject.Contains("raw", StringComparison.OrdinalIgnoreCase)
+                ? new RegisteredSchema(subject, rawRegisteredSchema.Id, rawRegisteredSchema.Version, rawSchemaString, SchemaType.Avro, [])
+                : new RegisteredSchema(subject, processedRegisteredSchema.Id, processedRegisteredSchema.Version, processedSchemaString, SchemaType.Avro, []);
+        }
     }
 }

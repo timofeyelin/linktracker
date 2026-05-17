@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Globalization;
 using LinkTracker.Scrapper.Clients;
 using Microsoft.Extensions.Logging.Abstractions;
 using WireMock.RequestBuilders;
@@ -49,7 +50,9 @@ public class GithubClientTests : IDisposable
             ]
             """;
 
-        _server.Given(Request.Create().WithPath($"/repos/{owner}/{repo}/issues").UsingGet().WithParam("state", "all").WithParam("since", since.ToString("o"))).RespondWith(Response.Create().WithStatusCode(HttpStatusCode.OK).WithHeader("Content-Type", "application/json").WithBody(jsonResponse));
+        var expectedSince = since.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+        _server.Given(Request.Create().WithPath($"/repos/{owner}/{repo}/issues").UsingGet().WithParam("state", "all").WithParam("since", expectedSince)).RespondWith(Response.Create().WithStatusCode(HttpStatusCode.OK).WithHeader("Content-Type", "application/json").WithBody(jsonResponse));
 
         var result = await _client.GetIssuesAsync(url, since, CancellationToken.None);
 

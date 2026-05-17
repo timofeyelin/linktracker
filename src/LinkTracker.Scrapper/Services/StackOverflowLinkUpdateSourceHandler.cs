@@ -31,9 +31,9 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
                 continue;
             }
 
-            var preview = TextFormatter.Truncate(answer.BodyMarkdown);
+            var body = TextFormatter.Normalize(answer.BodyMarkdown);
             var createdAt = TextFormatter.FormatTimestamp(answerDate);
-            var description = $"Новый ответ от {answer.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {createdAt}\n" + $"Превью: {preview}";
+            var description = $"Новый ответ от {answer.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {createdAt}\n" + $"Текст: {body}";
 
             logger.LogDebug("Новый ответ в StackOverflow от {Author} к вопросу: {Title}", answer.Owner?.DisplayName, questionTitle);
 
@@ -43,6 +43,7 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
                     Id = link.Id,
                     Url = link.Url,
                     Description = description,
+                    Author = answer.Owner?.DisplayName ?? LinkUpdate.SystemAuthor,
                 }
             );
         }
@@ -56,9 +57,9 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
                 continue;
             }
 
-            var preview = TextFormatter.Truncate(comment.BodyMarkdown);
+            var body = TextFormatter.Normalize(comment.BodyMarkdown);
             var createdAt = TextFormatter.FormatTimestamp(commentDate);
-            var description = $"Новый комментарий от {comment.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {createdAt}\n" + $"Превью: {preview}";
+            var description = $"Новый комментарий от {comment.Owner?.DisplayName} к вопросу: {questionTitle}\n" + $"Дата: {createdAt}\n" + $"Текст: {body}";
 
             logger.LogDebug("Новый комментарий в StackOverflow от {Author} к вопросу: {Title}", comment.Owner?.DisplayName, questionTitle);
 
@@ -68,6 +69,7 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
                     Id = link.Id,
                     Url = link.Url,
                     Description = description,
+                    Author = comment.Owner?.DisplayName ?? LinkUpdate.SystemAuthor,
                 }
             );
         }
@@ -84,14 +86,15 @@ public class StackOverflowLinkUpdateSourceHandler(IStackOverflowClient stackOver
                     continue;
                 }
 
-                var preview = TextFormatter.Truncate(comment.BodyMarkdown);
+                var body = TextFormatter.Normalize(comment.BodyMarkdown);
                 var createdAt = TextFormatter.FormatTimestamp(commentDate);
                 updates.Add(
                     new LinkUpdate
                     {
                         Id = link.Id,
                         Url = link.Url,
-                        Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {createdAt}\nПревью: {preview}",
+                        Author = comment.Owner?.DisplayName ?? LinkUpdate.SystemAuthor,
+                        Description = $"Новый комментарий к ответу в '{questionTitle}' от {comment.Owner?.DisplayName}\nДата: {createdAt}\nТекст: {body}",
                     }
                 );
             }

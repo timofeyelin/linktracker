@@ -7,6 +7,8 @@ namespace LinkTracker.AiAgent.Services;
 
 public sealed class GeminiUpdateSummarizer : IUpdateSummarizer
 {
+    private const string ApiKeyEnvironmentVariable = "GEMINI_API_KEY";
+
     private readonly Client _client;
     private readonly ILogger<GeminiUpdateSummarizer> _logger;
     private readonly string _model;
@@ -50,7 +52,7 @@ public sealed class GeminiUpdateSummarizer : IUpdateSummarizer
             return options.ApiKey;
         }
 
-        return Environment.GetEnvironmentVariable("GEMINI_API_KEY") ?? Environment.GetEnvironmentVariable("GOOGLE_API_KEY");
+        return Environment.GetEnvironmentVariable(ApiKeyEnvironmentVariable);
     }
 
     private static string CreatePrompt(string text)

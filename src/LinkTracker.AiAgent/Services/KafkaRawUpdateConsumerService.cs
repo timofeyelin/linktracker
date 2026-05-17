@@ -1,6 +1,9 @@
 using System.Text;
 using System.Text.Json;
 using Confluent.Kafka;
+using Confluent.Kafka.SyncOverAsync;
+using Confluent.SchemaRegistry;
+using Confluent.SchemaRegistry.Serdes;
 using LinkTracker.AiAgent.Abstractions;
 using LinkTracker.AiAgent.Options;
 using LinkTracker.Messaging.Contracts;
@@ -14,6 +17,7 @@ public sealed class KafkaRawUpdateConsumerService(
     IUpdateProcessor processor,
     IProcessedUpdateProducer processedUpdateProducer,
     IDeadLetterProducer deadLetterProducer,
+    ISchemaRegistryClient schemaRegistry,
     ILogger<KafkaRawUpdateConsumerService> logger
 ) : BackgroundService
 {
@@ -33,7 +37,10 @@ public sealed class KafkaRawUpdateConsumerService(
             EnableAutoCommit = false,
         };
 
-        using var consumer = new ConsumerBuilder<string, string>(consumerConfig).Build();
+        var avroDeserializerConfig = new AvroDeserializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
+        var avroDeserializer = new AvroDeserializer<RawLinkUpdateEvent>(schemaRegistry, avroDeserializerConfig).AsSyncOverAsync();
+
+        using var consumer = new ConsumerBuilder<string, RawLinkUpdateEvent>(consumerConfig).SetValueDeserializer(avroDeserializer).Build();
         consumer.Subscribe(_options.RawTopicName);
 
         logger.LogInformation("AI Agent начал чтение Kafka topic {Topic}.", _options.RawTopicName);
@@ -42,7 +49,28 @@ public sealed class KafkaRawUpdateConsumerService(
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var consumeResult = consumer.Consume(stoppingToken);
+                ConsumeResult<string, RawLinkUpdateEvent>? consumeResult = null;
+
+                try
+                {
+                    consumeResult = consumer.Consume(stoppingToken);
+                }
+                catch (ConsumeException consumeException)
+                {
+                    logger.LogError(consumeException, "Ошибка десериализации Avro raw update. Сообщение будет отправлено в DLQ.");
+
+                    var rawRecord = consumeException.ConsumerRecord;
+                    if (rawRecord?.Message == null)
+                    {
+                        continue;
+                    }
+
+                    var key = DecodeKafkaKey(rawRecord.Message.Key, rawRecord.TopicPartitionOffset.ToString());
+                    var rawPayload = EncodeKafkaPayload(rawRecord.Message.Value);
+                    await deadLetterProducer.SendAsync(key, rawPayload, rawRecord.Message.Headers, DeadLetterReasons.DeserializationError, consumeException.Message, stoppingToken);
+                    consumer.Commit([new TopicPartitionOffset(rawRecord.TopicPartition, rawRecord.Offset + 1)]);
+                    continue;
+                }
 
                 if (consumeResult?.Message == null)
                 {
@@ -66,25 +94,17 @@ public sealed class KafkaRawUpdateConsumerService(
         }
     }
 
-    private async Task<bool> HandleMessageAsync(ConsumeResult<string, string> consumeResult, CancellationToken cancellationToken)
+    private async Task<bool> HandleMessageAsync(ConsumeResult<string, RawLinkUpdateEvent> consumeResult, CancellationToken cancellationToken)
     {
-        RawLinkUpdateEvent? update;
-        try
-        {
-            update = JsonSerializer.Deserialize<RawLinkUpdateEvent>(consumeResult.Message.Value, JsonOptions);
-        }
-        catch (JsonException deserializationException)
-        {
-            logger.LogError(deserializationException, "Ошибка десериализации raw update. Сообщение будет отправлено в DLQ.");
-            await deadLetterProducer.SendAsync(consumeResult.Message.Key, consumeResult.Message.Value, consumeResult.Message.Headers, "Deserialization Error", deserializationException.Message, cancellationToken);
-            return true;
-        }
-
+        var update = consumeResult.Message.Value;
         var validationResult = validator.Validate(update);
+        var payloadForDlq = CreateDlqPayload(update);
+        var key = string.IsNullOrWhiteSpace(consumeResult.Message.Key) ? consumeResult.TopicPartitionOffset.ToString() : consumeResult.Message.Key;
+
         if (!validationResult.IsValid)
         {
-            logger.LogError("Некорректное raw update сообщение: {ValidationError}. Сообщение будет отправлено в DLQ.", validationResult.Message);
-            await deadLetterProducer.SendAsync(consumeResult.Message.Key, consumeResult.Message.Value, consumeResult.Message.Headers, "Validation Error", validationResult.Message, cancellationToken);
+            logger.LogError("Некорректное raw update сообщение {Key} (event {EventId}): {ValidationError}. Сообщение будет отправлено в DLQ.", key, update?.EventId, validationResult.Message);
+            await deadLetterProducer.SendAsync(key, payloadForDlq, consumeResult.Message.Headers, DeadLetterReasons.ValidationError, validationResult.Message, cancellationToken);
             return true;
         }
 
@@ -92,11 +112,11 @@ public sealed class KafkaRawUpdateConsumerService(
         {
             try
             {
-                var processedUpdate = await processor.ProcessAsync(update!, cancellationToken);
+                var processedUpdate = await processor.ProcessAsync(update, cancellationToken);
                 if (processedUpdate != null)
                 {
                     await processedUpdateProducer.SendAsync(processedUpdate, consumeResult.Message.Headers, cancellationToken);
-                    logger.LogInformation("Raw update {Id} обработан и отправлен в processed topic.", update!.Id);
+                    logger.LogInformation("Raw update {Id} (event {EventId}) обработан и отправлен в processed topic.", update.Id, update.EventId);
                 }
 
                 return true;
@@ -105,10 +125,11 @@ public sealed class KafkaRawUpdateConsumerService(
             {
                 logger.LogWarning(
                     processingException,
-                    "Попытка {Attempt} из {MaxAttempts} обработать raw update {Key} завершилась ошибкой: {ErrorMessage}.",
+                    "Попытка {Attempt} из {MaxAttempts} обработать raw update {Key} (event {EventId}) завершилась ошибкой: {ErrorMessage}.",
                     attempt,
                     _options.MaxRetryCount,
-                    consumeResult.Message.Key,
+                    key,
+                    update.EventId,
                     processingException.Message
                 );
 
@@ -119,8 +140,39 @@ public sealed class KafkaRawUpdateConsumerService(
             }
         }
 
-        logger.LogError("Исчерпано количество попыток обработки raw update {Key}. Сообщение будет отправлено в DLQ.", consumeResult.Message.Key);
-        await deadLetterProducer.SendAsync(consumeResult.Message.Key, consumeResult.Message.Value, consumeResult.Message.Headers, "Processing Max Retries Exceeded", null, cancellationToken);
+        logger.LogError("Исчерпано количество попыток обработки raw update {Key} (event {EventId}). Сообщение будет отправлено в DLQ.", key, update.EventId);
+        await deadLetterProducer.SendAsync(key, payloadForDlq, consumeResult.Message.Headers, DeadLetterReasons.ProcessingMaxRetriesExceeded, null, cancellationToken);
         return true;
+    }
+
+    private static string DecodeKafkaKey(byte[]? key, string fallback)
+    {
+        return key is { Length: > 0 } ? Encoding.UTF8.GetString(key) : fallback;
+    }
+
+    private static string EncodeKafkaPayload(byte[]? payload)
+    {
+        return payload is { Length: > 0 } ? Convert.ToBase64String(payload) : string.Empty;
+    }
+
+    private static string CreateDlqPayload(RawLinkUpdateEvent? update)
+    {
+        if (update == null)
+        {
+            return DeadLetterPayloads.Null;
+        }
+
+        return JsonSerializer.Serialize(
+            new
+            {
+                update.Id,
+                update.Url,
+                update.Description,
+                update.Author,
+                update.TgChatIds,
+                EventId = update.EventId?.ToString(),
+            },
+            JsonOptions
+        );
     }
 }

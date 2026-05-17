@@ -202,7 +202,7 @@ public class LinkUpdaterJobTests
     }
 
     [Fact]
-    public async Task Execute_WhenBodyExceeds200Chars_ShouldTruncatePreviewToMaxLength()
+    public async Task Execute_WhenBodyExceeds200Chars_ShouldSaveFullTextForAiAgent()
     {
         var link = new LinkForUpdate
         {
@@ -218,7 +218,7 @@ public class LinkUpdaterJobTests
 
         await _job.Execute(_contextMock);
 
-        await _outboxRepositoryMock.Received(1).AddAsync(Arg.Is<OutboxMessage>(o => o.Payload.Contains("...") && !o.Payload.Contains(new string('a', 300))), Arg.Any<CancellationToken>());
+        await _outboxRepositoryMock.Received(1).AddAsync(Arg.Is<OutboxMessage>(o => o.Payload.Contains(longBody) && !o.Payload.Contains("...")), Arg.Any<CancellationToken>());
     }
 
     [Fact]

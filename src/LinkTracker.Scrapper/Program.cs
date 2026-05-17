@@ -116,7 +116,6 @@ switch (scrapperOptions.AccessType)
 builder
     .Services.AddOptions<KafkaOptions>()
     .Bind(builder.Configuration.GetSection("Kafka"))
-    .Validate(options => Enum.IsDefined(options.MessageFormat), "Kafka:MessageFormat должен быть Json или Avro")
     .Validate(options => !string.IsNullOrWhiteSpace(options.BootstrapServers), "Kafka:BootstrapServers не должен быть пустым")
     .Validate(options => !string.IsNullOrWhiteSpace(options.TopicName), "Kafka:TopicName не должен быть пустым")
     .Validate(options => options.MessageSendMaxRetries >= 0, "Kafka:MessageSendMaxRetries должен быть больше или равен 0")

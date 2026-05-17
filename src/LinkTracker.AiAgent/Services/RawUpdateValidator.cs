@@ -33,7 +33,7 @@ public sealed class RawUpdateValidator : IUpdateValidator
             return RawUpdateValidationResult.Invalid(RawUpdateValidationError.EmptyAuthor);
         }
 
-        if (update.TgChatIds.Length == 0)
+        if (update.TgChatIds is not { Count: > 0 })
         {
             return RawUpdateValidationResult.Invalid(RawUpdateValidationError.EmptyChatIds);
         }

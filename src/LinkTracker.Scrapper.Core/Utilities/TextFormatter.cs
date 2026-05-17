@@ -4,25 +4,10 @@ namespace LinkTracker.Scrapper.Core.Utilities;
 
 public static class TextFormatter
 {
-    public static string Truncate(string? text, int maxLength = 200)
+
+    public static string Normalize(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return "Нет описания";
-        }
-
-        var trimmed = text.Trim();
-        if (trimmed.Length <= maxLength)
-        {
-            return trimmed;
-        }
-
-        if (maxLength <= 3)
-        {
-            return trimmed[..maxLength];
-        }
-
-        return trimmed[..(maxLength - 3)] + "...";
+        return string.IsNullOrWhiteSpace(text) ? "Нет описания" : text.Trim();
     }
 
     public static string FormatTimestamp(DateTimeOffset value)

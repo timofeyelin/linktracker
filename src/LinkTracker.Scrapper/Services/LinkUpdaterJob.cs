@@ -149,6 +149,7 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                     ChatIds = [chatGroup.Key],
                     Description = CreateErrorReportText(chatGroup.Select(x => x.Url)),
                     Url = "link-tracker://system-report",
+                    Author = LinkUpdate.SystemAuthor,
                     EventId = eventId,
                 };
 
@@ -169,6 +170,7 @@ public class LinkUpdaterJob(ILogger<LinkUpdaterJob> logger, IServiceScopeFactory
                 ChatIds = [chatGroup.Key],
                 Description = CreateErrorReportText(chatGroup.Select(x => x.Url)),
                 Url = "link-tracker://system-report",
+                Author = LinkUpdate.SystemAuthor,
                 EventId = eventId,
             };
             var payload = JsonSerializer.Serialize(update);

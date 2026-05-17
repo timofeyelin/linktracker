@@ -93,11 +93,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
                     ExcludedAuthors = ["bot-user"],
                     MinLength = 5,
                 },
-                Summarization = new SummarizationOptions
-                {
-                    Threshold = 500,
-                    Model = "test-model",
-                },
+                Summarization = new SummarizationOptions { Threshold = 500, Model = "test-model" },
             }
         );
 
@@ -106,15 +102,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
 
         var processor = new UpdateProcessor(new UpdateFilter(aiAgentOptions), summarizer, aiAgentOptions, NullLogger<UpdateProcessor>.Instance);
         _updateProducer = new KafkaUpdateProducer(kafkaOptions, _schemaRegistry, NullLogger<KafkaUpdateProducer>.Instance);
-        _service = new KafkaRawUpdateConsumerService(
-            kafkaOptions,
-            new RawUpdateValidator(),
-            processor,
-            _updateProducer,
-            _updateProducer,
-            _schemaRegistry,
-            NullLogger<KafkaRawUpdateConsumerService>.Instance
-        );
+        _service = new KafkaRawUpdateConsumerService(kafkaOptions, new RawUpdateValidator(), processor, _updateProducer, _updateProducer, _schemaRegistry, NullLogger<KafkaRawUpdateConsumerService>.Instance);
 
         _rawProducer = CreateRawProducer();
         _processedConsumer = CreateProcessedConsumer(testId);
@@ -186,14 +174,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
     [Fact]
     public async Task RawTopic_WhenMessageValueIsNull_ShouldSendMessageToDlq()
     {
-        await RawProducer.ProduceAsync(
-            _rawTopicName,
-            new Message<string, RawLinkUpdateEvent>
-            {
-                Key = "null-value",
-                Value = null!,
-            }
-        );
+        await RawProducer.ProduceAsync(_rawTopicName, new Message<string, RawLinkUpdateEvent> { Key = "null-value", Value = null! });
 
         var dlqMessage = ConsumeDlqMessage("null-value");
 
@@ -207,14 +188,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
     {
         using var invalidProducer = new ProducerBuilder<string, string>(new ProducerConfig { BootstrapServers = fixture.KafkaContainer.GetBootstrapAddress() }).Build();
 
-        await invalidProducer.ProduceAsync(
-            _rawTopicName,
-            new Message<string, string>
-            {
-                Key = "bad-avro",
-                Value = "not an avro payload",
-            }
-        );
+        await invalidProducer.ProduceAsync(_rawTopicName, new Message<string, string> { Key = "bad-avro", Value = "not an avro payload" });
 
         var dlqMessage = ConsumeDlqMessage("bad-avro");
 
@@ -248,9 +222,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         };
         var serializerConfig = new AvroSerializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
 
-        return new ProducerBuilder<string, RawLinkUpdateEvent>(producerConfig)
-            .SetValueSerializer(new AvroSerializer<RawLinkUpdateEvent>(_schemaRegistry, serializerConfig))
-            .Build();
+        return new ProducerBuilder<string, RawLinkUpdateEvent>(producerConfig).SetValueSerializer(new AvroSerializer<RawLinkUpdateEvent>(_schemaRegistry, serializerConfig)).Build();
     }
 
     private IConsumer<string, ProcessedLinkUpdateEvent> CreateProcessedConsumer(string testId)
@@ -263,9 +235,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         };
         var deserializerConfig = new AvroDeserializerConfig { SubjectNameStrategy = SubjectNameStrategy.Topic };
 
-        return new ConsumerBuilder<string, ProcessedLinkUpdateEvent>(consumerConfig)
-            .SetValueDeserializer(new AvroDeserializer<ProcessedLinkUpdateEvent>(_schemaRegistry, deserializerConfig).AsSyncOverAsync())
-            .Build();
+        return new ConsumerBuilder<string, ProcessedLinkUpdateEvent>(consumerConfig).SetValueDeserializer(new AvroDeserializer<ProcessedLinkUpdateEvent>(_schemaRegistry, deserializerConfig).AsSyncOverAsync()).Build();
     }
 
     private IConsumer<string, string> CreateDlqConsumer(string testId)

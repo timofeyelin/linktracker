@@ -117,8 +117,6 @@ public sealed class KafkaUpdateProducer : IProcessedUpdateProducer, IDeadLetterP
         {
             producer.Flush(TimeSpan.FromSeconds(10));
         }
-        catch (ObjectDisposedException)
-        {
-        }
+        catch (ObjectDisposedException) { }
     }
 }

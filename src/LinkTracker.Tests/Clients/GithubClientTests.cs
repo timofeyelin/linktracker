@@ -1,5 +1,5 @@
-﻿using System.Net;
-using System.Globalization;
+﻿using System.Globalization;
+using System.Net;
 using LinkTracker.Scrapper.Clients;
 using Microsoft.Extensions.Logging.Abstractions;
 using WireMock.RequestBuilders;

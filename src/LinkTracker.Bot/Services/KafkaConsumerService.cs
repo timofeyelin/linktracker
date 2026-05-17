@@ -12,13 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace LinkTracker.Bot.Services;
 
-public class KafkaConsumerService(
-    IServiceProvider serviceProvider,
-    IOptions<KafkaOptions> options,
-    ILogger<KafkaConsumerService> logger,
-    IIdempotencyService idempotencyService,
-    ISchemaRegistryClient schemaRegistry
-) : BackgroundService
+public class KafkaConsumerService(IServiceProvider serviceProvider, IOptions<KafkaOptions> options, ILogger<KafkaConsumerService> logger, IIdempotencyService idempotencyService, ISchemaRegistryClient schemaRegistry) : BackgroundService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly KafkaOptions _options = options.Value;

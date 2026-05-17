@@ -29,5 +29,4 @@
     <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Orm\LinkTracker.Scrapper.DataAccess.Orm.csproj" />
     <ProjectReference Include="..\LinkTracker.Scrapper.DataAccess.Sql\LinkTracker.Scrapper.DataAccess.Sql.csproj" />
   </ItemGroup>
-
 </Project>

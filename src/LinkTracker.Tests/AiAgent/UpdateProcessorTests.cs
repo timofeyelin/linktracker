@@ -56,11 +56,7 @@ public class UpdateProcessorTests
                     ExcludedAuthors = ["bot-user"],
                     MinLength = 1,
                 },
-                Summarization = new SummarizationOptions
-                {
-                    Threshold = threshold,
-                    Model = "test-model",
-                },
+                Summarization = new SummarizationOptions { Threshold = threshold, Model = "test-model" },
             }
         );
 

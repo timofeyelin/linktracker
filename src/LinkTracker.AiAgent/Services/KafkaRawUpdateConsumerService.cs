@@ -123,15 +123,7 @@ public sealed class KafkaRawUpdateConsumerService(
             }
             catch (Exception processingException) when (processingException is not OperationCanceledException)
             {
-                logger.LogWarning(
-                    processingException,
-                    "Попытка {Attempt} из {MaxAttempts} обработать raw update {Key} (event {EventId}) завершилась ошибкой: {ErrorMessage}.",
-                    attempt,
-                    _options.MaxRetryCount,
-                    key,
-                    update.EventId,
-                    processingException.Message
-                );
+                logger.LogWarning(processingException, "Попытка {Attempt} из {MaxAttempts} обработать raw update {Key} (event {EventId}) завершилась ошибкой: {ErrorMessage}.", attempt, _options.MaxRetryCount, key, update.EventId, processingException.Message);
 
                 if (attempt < _options.MaxRetryCount)
                 {

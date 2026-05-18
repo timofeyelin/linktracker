@@ -99,6 +99,32 @@ module_test:
 
         sleep 5
       done
+    - |
+      prepare_testcontainer_image() {
+        image="$1"
+        proxy_image="${GITLAB_DOCKER_PROXY%/}/$image"
+
+        if docker image inspect "$proxy_image" >/dev/null 2>&1; then
+          return 0
+        fi
+
+        for source_image in "$proxy_image" "$image"; do
+          for attempt in 1 2 3; do
+            if docker pull "$source_image"; then
+              docker tag "$source_image" "$proxy_image"
+              return 0
+            fi
+
+            sleep $((attempt * 5))
+          done
+        done
+
+        return 1
+      }
+
+      for image in ${TESTCONTAINER_IMAGES:-}; do
+        prepare_testcontainer_image "$image"
+      done
 
 integration_test_bot_config:
   extends: .integration_test_template
@@ -107,25 +133,35 @@ integration_test_bot_config:
 
 integration_test_scrapper:
   extends: .integration_test_template
+  variables:
+    TESTCONTAINER_IMAGES: "postgres:15-alpine"
   script:
     - dotnet test --filter "Category=Integration&Group=Scrapper"
 
 integration_test_tags:
   extends: .integration_test_template
+  variables:
+    TESTCONTAINER_IMAGES: "postgres:15-alpine"
   script:
     - dotnet test --filter "Category=Integration&Group=Tags"
 
 integration_test_chats:
   extends: .integration_test_template
+  variables:
+    TESTCONTAINER_IMAGES: "postgres:15-alpine"
   script:
     - dotnet test --filter "Category=Integration&Group=Chats"
 
 integration_test_valkey:
   extends: .integration_test_template
+  variables:
+    TESTCONTAINER_IMAGES: "postgres:15-alpine valkey/valkey:8-alpine"
   script:
     - dotnet test --filter "Category=Integration&Group=Valkey"
 
 integration_test_kafka:
   extends: .integration_test_template
+  variables:
+    TESTCONTAINER_IMAGES: "confluentinc/cp-kafka:7.4.0"
   script:
     - dotnet test --filter "Category=Integration&Group=Kafka"

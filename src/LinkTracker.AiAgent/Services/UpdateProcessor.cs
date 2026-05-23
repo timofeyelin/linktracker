@@ -5,13 +5,7 @@ using Microsoft.Extensions.Options;
 
 namespace LinkTracker.AiAgent.Services;
 
-public sealed class UpdateProcessor(
-    IUpdateFilter filter,
-    IUpdateSummarizer summarizer,
-    IUpdatePrioritizer prioritizer,
-    IOptions<AiAgentOptions> options,
-    ILogger<UpdateProcessor> logger
-) : IUpdateProcessor
+public sealed class UpdateProcessor(IUpdateFilter filter, IUpdateSummarizer summarizer, IUpdatePrioritizer prioritizer, IOptions<AiAgentOptions> options, ILogger<UpdateProcessor> logger) : IUpdateProcessor
 {
     private readonly int _summarizationThreshold = options.Value.Summarization.Threshold;
 

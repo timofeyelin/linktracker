@@ -95,11 +95,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
                     MinLength = 5,
                 },
                 Summarization = new SummarizationOptions { Threshold = 500, Model = "test-model" },
-                Prioritization = new PrioritizationOptions
-                {
-                    HighKeywords = ["critical", "urgent", "breaking", "security"],
-                    LowKeywords = ["minor", "typo", "chore", "docs"],
-                },
+                Prioritization = new PrioritizationOptions { HighKeywords = ["critical", "urgent", "breaking", "security"], LowKeywords = ["minor", "typo", "chore", "docs"] },
                 Grouping = new GroupingOptions { WindowMs = 100 },
             }
         );

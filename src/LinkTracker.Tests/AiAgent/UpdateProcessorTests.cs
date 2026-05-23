@@ -96,11 +96,7 @@ public class UpdateProcessorTests
                     MinLength = 1,
                 },
                 Summarization = new SummarizationOptions { Threshold = threshold, Model = "test-model" },
-                Prioritization = new PrioritizationOptions
-                {
-                    HighKeywords = ["critical", "urgent", "breaking", "security"],
-                    LowKeywords = ["minor", "typo", "chore", "docs"],
-                },
+                Prioritization = new PrioritizationOptions { HighKeywords = ["critical", "urgent", "breaking", "security"], LowKeywords = ["minor", "typo", "chore", "docs"] },
             }
         );
 

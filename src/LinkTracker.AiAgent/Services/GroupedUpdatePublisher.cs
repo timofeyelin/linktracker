@@ -1,32 +1,21 @@
+using System.Security.Cryptography;
+using System.Text;
 using Confluent.Kafka;
 using LinkTracker.AiAgent.Abstractions;
 using LinkTracker.AiAgent.Options;
 using LinkTracker.Messaging.Contracts;
 using Microsoft.Extensions.Options;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace LinkTracker.AiAgent.Services;
 
-public sealed class GroupedUpdatePublisher(
-    IOptions<AiAgentOptions> options,
-    IProcessedUpdateProducer producer,
-    ILogger<GroupedUpdatePublisher> logger
-) : IProcessedUpdatePublisher
+public sealed class GroupedUpdatePublisher(IOptions<AiAgentOptions> options, IProcessedUpdateProducer producer, ILogger<GroupedUpdatePublisher> logger) : IProcessedUpdatePublisher
 {
     private readonly Dictionary<long, ChatUpdateGroup> _groups = [];
     private readonly Dictionary<SourceOffsetKey, PendingSourceOffset> _pendingSourceOffsets = [];
     private readonly object _sync = new();
     private readonly TimeSpan _window = TimeSpan.FromMilliseconds(options.Value.Grouping.WindowMs);
 
-    public Task<IReadOnlyCollection<TopicPartitionOffset>> PublishAsync(
-        ProcessedLinkUpdateEvent update,
-        Headers? originalHeaders,
-        TopicPartitionOffset sourceOffset,
-        string sourceKey,
-        string sourcePayload,
-        CancellationToken cancellationToken
-    )
+    public Task<IReadOnlyCollection<TopicPartitionOffset>> PublishAsync(ProcessedLinkUpdateEvent update, Headers? originalHeaders, TopicPartitionOffset sourceOffset, string sourceKey, string sourcePayload, CancellationToken cancellationToken)
     {
         var chatIds = update.TgChatIds.Distinct().ToArray();
         if (chatIds.Length == 0)
@@ -129,12 +118,7 @@ public sealed class GroupedUpdatePublisher(
             }
 
             var completedRawUpdates = MarkGroupsCompleted(groups);
-            logger.LogInformation(
-                "Группа обработанных обновлений для tgChatIds {TgChatIds} опубликована. Количество обновлений: {ItemCount}, приоритет: {Priority}.",
-                update.TgChatIds,
-                groups[0].Items.Count,
-                update.Priority
-            );
+            logger.LogInformation("Группа обработанных обновлений для tgChatIds {TgChatIds} опубликована. Количество обновлений: {ItemCount}, приоритет: {Priority}.", update.TgChatIds, groups[0].Items.Count, update.Priority);
 
             return completedRawUpdates.Select(rawUpdate => rawUpdate.SourceOffset).ToArray();
         }

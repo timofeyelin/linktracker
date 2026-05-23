@@ -114,12 +114,7 @@ public sealed class KafkaRawUpdateConsumerService(
 
         if (!validationResult.IsValid)
         {
-            logger.LogError(
-                "Некорректное raw update сообщение {Key} (event {EventId}): {ValidationError}. Сообщение будет отправлено в DLQ.",
-                key,
-                update?.EventId,
-                validationResult.Message
-            );
+            logger.LogError("Некорректное raw update сообщение {Key} (event {EventId}): {ValidationError}. Сообщение будет отправлено в DLQ.", key, update?.EventId, validationResult.Message);
 
             await deadLetterProducer.SendAsync(key, payloadForDlq, consumeResult.Message.Headers, DeadLetterReasons.ValidationError, validationResult.Message, cancellationToken);
             return [consumeResult.TopicPartitionOffset];
@@ -143,15 +138,7 @@ public sealed class KafkaRawUpdateConsumerService(
             }
             catch (Exception processingException) when (processingException is not OperationCanceledException)
             {
-                logger.LogWarning(
-                    processingException,
-                    "Попытка {Attempt} из {MaxAttempts} обработать raw update {Key} (event {EventId}) завершилась ошибкой: {ErrorMessage}.",
-                    attempt,
-                    _options.MaxRetryCount,
-                    key,
-                    update.EventId,
-                    processingException.Message
-                );
+                logger.LogWarning(processingException, "Попытка {Attempt} из {MaxAttempts} обработать raw update {Key} (event {EventId}) завершилась ошибкой: {ErrorMessage}.", attempt, _options.MaxRetryCount, key, update.EventId, processingException.Message);
 
                 if (attempt < _options.MaxRetryCount)
                 {
@@ -160,11 +147,7 @@ public sealed class KafkaRawUpdateConsumerService(
             }
         }
 
-        logger.LogError(
-            "Исчерпано количество попыток обработки raw update {Key} (event {EventId}). Сообщение будет отправлено в DLQ.",
-            key,
-            update.EventId
-        );
+        logger.LogError("Исчерпано количество попыток обработки raw update {Key} (event {EventId}). Сообщение будет отправлено в DLQ.", key, update.EventId);
 
         await deadLetterProducer.SendAsync(key, payloadForDlq, consumeResult.Message.Headers, DeadLetterReasons.ProcessingMaxRetriesExceeded, null, cancellationToken);
         return [consumeResult.TopicPartitionOffset];
@@ -180,13 +163,7 @@ public sealed class KafkaRawUpdateConsumerService(
             }
             catch (Exception publishException) when (publishException is not OperationCanceledException)
             {
-                logger.LogWarning(
-                    publishException,
-                    "Попытка {Attempt} из {MaxAttempts} опубликовать сгруппированное обновление завершилась ошибкой: {ErrorMessage}.",
-                    attempt,
-                    _options.MaxRetryCount,
-                    publishException.Message
-                );
+                logger.LogWarning(publishException, "Попытка {Attempt} из {MaxAttempts} опубликовать сгруппированное обновление завершилась ошибкой: {ErrorMessage}.", attempt, _options.MaxRetryCount, publishException.Message);
 
                 if (attempt < _options.MaxRetryCount)
                 {
@@ -200,14 +177,7 @@ public sealed class KafkaRawUpdateConsumerService(
 
         foreach (var discardedUpdate in discardedUpdates)
         {
-            await deadLetterProducer.SendAsync(
-                discardedUpdate.Key,
-                discardedUpdate.Payload,
-                discardedUpdate.Headers,
-                DeadLetterReasons.ProcessingMaxRetriesExceeded,
-                "Не удалось опубликовать сгруппированное processed update сообщение после всех попыток.",
-                cancellationToken
-            );
+            await deadLetterProducer.SendAsync(discardedUpdate.Key, discardedUpdate.Payload, discardedUpdate.Headers, DeadLetterReasons.ProcessingMaxRetriesExceeded, "Не удалось опубликовать сгруппированное processed update сообщение после всех попыток.", cancellationToken);
 
             completedOffsets.Add(discardedUpdate.SourceOffset);
         }

@@ -17,22 +17,8 @@ public class GroupedUpdatePublisherTests
         var sent = new List<ProcessedLinkUpdateEvent>();
         var publisher = CreatePublisher(sent);
 
-        await publisher.PublishAsync(
-            CreateUpdate(1, "https://github.com/test/repo", "critical security update", UpdatePriorities.High),
-            originalHeaders: null,
-            sourceOffset: CreateSourceOffset(0),
-            sourceKey: "1",
-            sourcePayload: "raw-1",
-            CancellationToken.None
-        );
-        await publisher.PublishAsync(
-            CreateUpdate(2, "https://stackoverflow.com/questions/1", "fix typo in readme", UpdatePriorities.Low),
-            originalHeaders: null,
-            sourceOffset: CreateSourceOffset(1),
-            sourceKey: "2",
-            sourcePayload: "raw-2",
-            CancellationToken.None
-        );
+        await publisher.PublishAsync(CreateUpdate(1, "https://github.com/test/repo", "critical security update", UpdatePriorities.High), originalHeaders: null, sourceOffset: CreateSourceOffset(0), sourceKey: "1", sourcePayload: "raw-1", CancellationToken.None);
+        await publisher.PublishAsync(CreateUpdate(2, "https://stackoverflow.com/questions/1", "fix typo in readme", UpdatePriorities.Low), originalHeaders: null, sourceOffset: CreateSourceOffset(1), sourceKey: "2", sourcePayload: "raw-2", CancellationToken.None);
 
         var completedOffsets = await publisher.FlushAsync(CancellationToken.None);
 
@@ -93,22 +79,8 @@ public class GroupedUpdatePublisherTests
         var sent = new List<ProcessedLinkUpdateEvent>();
         var publisher = CreatePublisher(sent);
 
-        await publisher.PublishAsync(
-            CreateUpdate(1, "https://github.com/test/repo", "critical security update", UpdatePriorities.High, [111L, 222L]),
-            originalHeaders: null,
-            sourceOffset: CreateSourceOffset(0),
-            sourceKey: "1",
-            sourcePayload: "raw-1",
-            CancellationToken.None
-        );
-        await publisher.PublishAsync(
-            CreateUpdate(2, "https://stackoverflow.com/questions/1", "fix typo in readme", UpdatePriorities.Low, [111L, 222L]),
-            originalHeaders: null,
-            sourceOffset: CreateSourceOffset(1),
-            sourceKey: "2",
-            sourcePayload: "raw-2",
-            CancellationToken.None
-        );
+        await publisher.PublishAsync(CreateUpdate(1, "https://github.com/test/repo", "critical security update", UpdatePriorities.High, [111L, 222L]), originalHeaders: null, sourceOffset: CreateSourceOffset(0), sourceKey: "1", sourcePayload: "raw-1", CancellationToken.None);
+        await publisher.PublishAsync(CreateUpdate(2, "https://stackoverflow.com/questions/1", "fix typo in readme", UpdatePriorities.Low, [111L, 222L]), originalHeaders: null, sourceOffset: CreateSourceOffset(1), sourceKey: "2", sourcePayload: "raw-2", CancellationToken.None);
 
         var completedOffsets = await publisher.FlushAsync(CancellationToken.None);
 
@@ -142,14 +114,7 @@ public class GroupedUpdatePublisherTests
 
         var publisher = CreatePublisher(producer);
         var sourceOffset = CreateSourceOffset(0);
-        await publisher.PublishAsync(
-            CreateUpdate(1, "https://github.com/test/repo", "single medium update", UpdatePriorities.Medium),
-            originalHeaders: null,
-            sourceOffset,
-            sourceKey: "1",
-            sourcePayload: "raw-1",
-            CancellationToken.None
-        );
+        await publisher.PublishAsync(CreateUpdate(1, "https://github.com/test/repo", "single medium update", UpdatePriorities.Medium), originalHeaders: null, sourceOffset, sourceKey: "1", sourcePayload: "raw-1", CancellationToken.None);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => publisher.FlushAsync(CancellationToken.None));
         var completedOffsets = await publisher.FlushAsync(CancellationToken.None);
@@ -167,14 +132,7 @@ public class GroupedUpdatePublisherTests
         var publisher = CreatePublisher(sent, windowMs: 0);
         var sourceOffset = CreateSourceOffset(0);
 
-        await publisher.PublishAsync(
-            CreateUpdate(1, "https://github.com/test/repo", "single medium update", UpdatePriorities.Medium, [111L, 222L]),
-            originalHeaders: null,
-            sourceOffset,
-            sourceKey: "1",
-            sourcePayload: "raw-1",
-            CancellationToken.None
-        );
+        await publisher.PublishAsync(CreateUpdate(1, "https://github.com/test/repo", "single medium update", UpdatePriorities.Medium, [111L, 222L]), originalHeaders: null, sourceOffset, sourceKey: "1", sourcePayload: "raw-1", CancellationToken.None);
 
         var discardedUpdates = publisher.DiscardDue();
         var completedOffsets = await publisher.FlushAsync(CancellationToken.None);
@@ -190,9 +148,7 @@ public class GroupedUpdatePublisherTests
     private static GroupedUpdatePublisher CreatePublisher(List<ProcessedLinkUpdateEvent> sent, int windowMs = 30_000)
     {
         var producer = Substitute.For<IProcessedUpdateProducer>();
-        producer
-            .SendAsync(Arg.Do<ProcessedLinkUpdateEvent>(sent.Add), Arg.Any<Headers?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.CompletedTask);
+        producer.SendAsync(Arg.Do<ProcessedLinkUpdateEvent>(sent.Add), Arg.Any<Headers?>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
 
         return CreatePublisher(producer, windowMs);
     }

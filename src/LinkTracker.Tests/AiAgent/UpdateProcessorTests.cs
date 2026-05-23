@@ -23,7 +23,7 @@ public class UpdateProcessorTests
 
         Assert.NotNull(result);
         Assert.Equal("Краткое содержание", result.Description);
-        Assert.Equal(UpdatePriorities.High, result.Priority);
+        Assert.Equal(UpdatePriorities.Medium, result.Priority);
         Assert.Equal(update.EventId, result.EventId);
         _ = summarizer.Received(1).SummarizeAsync(longDescription, Arg.Any<CancellationToken>());
     }
@@ -45,6 +45,45 @@ public class UpdateProcessorTests
         _ = summarizer.DidNotReceiveWithAnyArgs().SummarizeAsync(default!, default);
     }
 
+    [Fact]
+    public async Task ProcessAsync_WhenDescriptionContainsHighKeyword_ShouldSetHighPriority()
+    {
+        var summarizer = Substitute.For<IUpdateSummarizer>();
+        var processor = CreateProcessor(summarizer, threshold: 100);
+        var update = CreateUpdate("critical bug fix in production");
+
+        var result = await processor.ProcessAsync(update, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(UpdatePriorities.High, result.Priority);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenDescriptionHasNoPriorityKeywords_ShouldSetMediumPriority()
+    {
+        var summarizer = Substitute.For<IUpdateSummarizer>();
+        var processor = CreateProcessor(summarizer, threshold: 100);
+        var update = CreateUpdate("regular useful update without configured keywords");
+
+        var result = await processor.ProcessAsync(update, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(UpdatePriorities.Medium, result.Priority);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WhenDescriptionContainsLowKeyword_ShouldSetLowPriority()
+    {
+        var summarizer = Substitute.For<IUpdateSummarizer>();
+        var processor = CreateProcessor(summarizer, threshold: 100);
+        var update = CreateUpdate("fix typo in readme documentation");
+
+        var result = await processor.ProcessAsync(update, CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal(UpdatePriorities.Low, result.Priority);
+    }
+
     private static UpdateProcessor CreateProcessor(IUpdateSummarizer summarizer, int threshold)
     {
         var options = Options.Create(
@@ -57,10 +96,15 @@ public class UpdateProcessorTests
                     MinLength = 1,
                 },
                 Summarization = new SummarizationOptions { Threshold = threshold, Model = "test-model" },
+                Prioritization = new PrioritizationOptions
+                {
+                    HighKeywords = ["critical", "urgent", "breaking", "security"],
+                    LowKeywords = ["minor", "typo", "chore", "docs"],
+                },
             }
         );
 
-        return new UpdateProcessor(new UpdateFilter(options), summarizer, options, NullLogger<UpdateProcessor>.Instance);
+        return new UpdateProcessor(new UpdateFilter(options), summarizer, new KeywordUpdatePrioritizer(options), options, NullLogger<UpdateProcessor>.Instance);
     }
 
     private static RawLinkUpdateEvent CreateUpdate(string description)

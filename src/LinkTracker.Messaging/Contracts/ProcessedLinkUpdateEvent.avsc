@@ -29,7 +29,7 @@
     {
       "name": "priority",
       "type": "string",
-      "default": "HIGH",
+      "default": "MEDIUM",
       "doc": "Приоритет обновления"
     },
     {

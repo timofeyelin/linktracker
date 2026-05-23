@@ -25,11 +25,13 @@ builder
     .Validate(options => options.Filtering.MinLength >= 0, "AiAgent:Filtering:MinLength должен быть больше или равен 0")
     .Validate(options => options.Summarization.Threshold > 0, "AiAgent:Summarization:Threshold должен быть больше 0")
     .Validate(options => !string.IsNullOrWhiteSpace(options.Summarization.Model), "AiAgent:Summarization:Model не должен быть пустым")
+    .Validate(options => options.Grouping.WindowMs > 0, "AiAgent:Grouping:WindowMs должен быть больше 0")
     .ValidateOnStart();
 
 builder.Services.AddSingleton<IUpdateFilter, UpdateFilter>();
 builder.Services.AddSingleton<IUpdateValidator, RawUpdateValidator>();
 builder.Services.AddSingleton<IUpdateSummarizer, GeminiUpdateSummarizer>();
+builder.Services.AddSingleton<IUpdatePrioritizer, KeywordUpdatePrioritizer>();
 builder.Services.AddSingleton<IUpdateProcessor, UpdateProcessor>();
 builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
 {
@@ -41,6 +43,8 @@ builder.Services.AddSingleton<ISchemaRegistryClient>(sp =>
 builder.Services.AddSingleton<KafkaUpdateProducer>();
 builder.Services.AddSingleton<IProcessedUpdateProducer>(sp => sp.GetRequiredService<KafkaUpdateProducer>());
 builder.Services.AddSingleton<IDeadLetterProducer>(sp => sp.GetRequiredService<KafkaUpdateProducer>());
+builder.Services.AddSingleton<GroupedUpdatePublisher>();
+builder.Services.AddSingleton<IProcessedUpdatePublisher>(sp => sp.GetRequiredService<GroupedUpdatePublisher>());
 builder.Services.AddHostedService<KafkaRawUpdateConsumerService>();
 
 var host = builder.Build();

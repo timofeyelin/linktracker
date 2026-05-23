@@ -45,6 +45,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
 {
     private IConsumer<string, string>? _dlqConsumer;
     private string _dlqTopicName = null!;
+    private GroupedUpdatePublisher? _groupedPublisher;
     private KafkaRawUpdateConsumerService? _service;
     private IProducer<string, RawLinkUpdateEvent>? _rawProducer;
     private IConsumer<string, ProcessedLinkUpdateEvent>? _processedConsumer;
@@ -94,15 +95,22 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
                     MinLength = 5,
                 },
                 Summarization = new SummarizationOptions { Threshold = 500, Model = "test-model" },
+                Prioritization = new PrioritizationOptions
+                {
+                    HighKeywords = ["critical", "urgent", "breaking", "security"],
+                    LowKeywords = ["minor", "typo", "chore", "docs"],
+                },
+                Grouping = new GroupingOptions { WindowMs = 100 },
             }
         );
 
         var summarizer = Substitute.For<IUpdateSummarizer>();
         summarizer.SummarizeAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult("Сокращенный текст"));
 
-        var processor = new UpdateProcessor(new UpdateFilter(aiAgentOptions), summarizer, aiAgentOptions, NullLogger<UpdateProcessor>.Instance);
+        var processor = new UpdateProcessor(new UpdateFilter(aiAgentOptions), summarizer, new KeywordUpdatePrioritizer(aiAgentOptions), aiAgentOptions, NullLogger<UpdateProcessor>.Instance);
         _updateProducer = new KafkaUpdateProducer(kafkaOptions, _schemaRegistry, NullLogger<KafkaUpdateProducer>.Instance);
-        _service = new KafkaRawUpdateConsumerService(kafkaOptions, new RawUpdateValidator(), processor, _updateProducer, _updateProducer, _schemaRegistry, NullLogger<KafkaRawUpdateConsumerService>.Instance);
+        _groupedPublisher = new GroupedUpdatePublisher(aiAgentOptions, _updateProducer, NullLogger<GroupedUpdatePublisher>.Instance);
+        _service = new KafkaRawUpdateConsumerService(kafkaOptions, new RawUpdateValidator(), processor, _groupedPublisher, _updateProducer, _schemaRegistry, NullLogger<KafkaRawUpdateConsumerService>.Instance);
 
         _rawProducer = CreateRawProducer();
         _processedConsumer = CreateProcessedConsumer(testId);
@@ -141,7 +149,7 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
             Url = "https://github.com/test/repo",
             Description = "Валидное обновление без стоп-слов",
             Author = "real-user",
-            ChatIds = [111L, 222L],
+            ChatIds = [111L],
             EventId = eventId,
         };
 
@@ -167,8 +175,39 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
         Assert.Equal(scrapperUpdate.Url, processed.Message.Value.Url);
         Assert.Equal(scrapperUpdate.Description, processed.Message.Value.Description);
         Assert.Equal(scrapperUpdate.ChatIds, processed.Message.Value.TgChatIds);
-        Assert.Equal(UpdatePriorities.High, processed.Message.Value.Priority);
+        Assert.Equal(UpdatePriorities.Medium, processed.Message.Value.Priority);
         Assert.Equal(eventId, processed.Message.Value.EventId);
+    }
+
+    [Fact]
+    public async Task RawTopic_WhenUpdateIsFilteredOut_ShouldNotPublishProcessedUpdate()
+    {
+        var eventId = Guid.NewGuid();
+        var filteredUpdate = new RawLinkUpdateEvent
+        {
+            Id = 98765,
+            Url = "https://github.com/test/repo",
+            Description = "valid length update with spam marker",
+            Author = "real-user",
+            TgChatIds = [111L],
+            EventId = eventId,
+        };
+        var sentinelUpdate = new RawLinkUpdateEvent
+        {
+            Id = 98766,
+            Url = "https://github.com/test/repo",
+            Description = "valid length update without blocked words",
+            Author = "real-user",
+            TgChatIds = [111L],
+            EventId = Guid.NewGuid(),
+        };
+
+        await RawProducer.ProduceAsync(_rawTopicName, new Message<string, RawLinkUpdateEvent> { Key = filteredUpdate.Id.ToString(), Value = filteredUpdate });
+        await RawProducer.ProduceAsync(_rawTopicName, new Message<string, RawLinkUpdateEvent> { Key = sentinelUpdate.Id.ToString(), Value = sentinelUpdate });
+
+        var processed = ConsumeProcessedUpdateUntil(sentinelUpdate.Id, filteredUpdate.Id);
+
+        Assert.Equal(sentinelUpdate.Id, processed.Id);
     }
 
     [Fact]
@@ -260,6 +299,25 @@ public class KafkaIntegrationTests(KafkaTestFixture fixture) : IClassFixture<Kaf
             if (result?.Message?.Value != null)
             {
                 return result;
+            }
+        }
+    }
+
+    private ProcessedLinkUpdateEvent ConsumeProcessedUpdateUntil(long expectedId, long forbiddenId)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        while (true)
+        {
+            var result = ProcessedConsumer.Consume(cts.Token);
+            if (result?.Message?.Value != null)
+            {
+                Assert.NotEqual(forbiddenId, result.Message.Value.Id);
+
+                if (result.Message.Value.Id == expectedId)
+                {
+                    return result.Message.Value;
+                }
             }
         }
     }

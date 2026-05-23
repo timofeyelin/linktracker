@@ -16,7 +16,7 @@ namespace LinkTracker.Messaging.Contracts
 	[global::System.CodeDom.Compiler.GeneratedCodeAttribute("avrogen", "1.12.1+9110c693767c1dde2665b2b57939333478b12036")]
 	public partial class ProcessedLinkUpdateEvent : global::Avro.Specific.ISpecificRecord
 	{
-		public static global::Avro.Schema _SCHEMA = global::Avro.Schema.Parse(@"{""type"":""record"",""name"":""ProcessedLinkUpdateEvent"",""namespace"":""LinkTracker.Messaging.Contracts"",""fields"":[{""name"":""id"",""doc"":""ID ссылки"",""type"":""long""},{""name"":""url"",""doc"":""Ссылка"",""type"":""string""},{""name"":""description"",""doc"":""Обработанный текст обновления"",""type"":""string""},{""name"":""tgChatIds"",""doc"":""ID чатов"",""type"":{""type"":""array"",""items"":""long""}},{""name"":""priority"",""doc"":""Приоритет обновления"",""default"":""HIGH"",""type"":""string""},{""name"":""eventId"",""doc"":""Идентификатор события"",""default"":null,""type"":[""null"",""string""]}]}");
+		public static global::Avro.Schema _SCHEMA = global::Avro.Schema.Parse(@"{""type"":""record"",""name"":""ProcessedLinkUpdateEvent"",""namespace"":""LinkTracker.Messaging.Contracts"",""fields"":[{""name"":""id"",""doc"":""ID ссылки"",""type"":""long""},{""name"":""url"",""doc"":""Ссылка"",""type"":""string""},{""name"":""description"",""doc"":""Обработанный текст обновления"",""type"":""string""},{""name"":""tgChatIds"",""doc"":""ID чатов"",""type"":{""type"":""array"",""items"":""long""}},{""name"":""priority"",""doc"":""Приоритет обновления"",""default"":""MEDIUM"",""type"":""string""},{""name"":""eventId"",""doc"":""Идентификатор события"",""default"":null,""type"":[""null"",""string""]}]}");
 		/// <summary>
 		/// ID ссылки
 		/// </summary>
